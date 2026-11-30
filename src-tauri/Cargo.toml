@@ -154,6 +154,10 @@ objc2-core-bluetooth = { version = "0.3", features = ["CBCentralManager", "CBPer
 tauri-plugin-geolocation = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# statvfs for the free-space probe (user_file.rs, #[cfg(unix)] — Linux and Android declare
+# their own libc; macOS was missing it, which broke the macOS build unnoticed while the
+# macOS CI runners were unavailable).
+libc = "0.2"
 # HID / joystick input backend (hid/macos.rs) reads RAW IOKit HID elements — axes/buttons/hat by
 # usage page/usage, no gamepad projection — matching the Windows (WGI) / Linux (evdev) backends. We
 # talk to the IOKit HID Manager C API directly (declared in macos.rs, linked to the IOKit framework);
