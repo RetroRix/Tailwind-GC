@@ -12,7 +12,7 @@
   import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
-  import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasVideo, hasRcControl, logPlayerWidth, deviceProfile } from "$lib/platform";
+  import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasVideo, hasRcControl, hasAgentBridge, logPlayerWidth, deviceProfile } from "$lib/platform";
   import { isDebugMode } from "$lib/stores/debug";
   import { telemetry } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
@@ -84,6 +84,7 @@
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
   import { fetchAero } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
+  import { initAgentBridge } from '$lib/controllers/agentBridge';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
   import { loadReplayWind, seekReplayWind } from '$lib/controllers/windAloft';
@@ -1298,6 +1299,12 @@
     const cfg = $settings.telemetryApi;
     void invoke('telemetry_api_configure', { config: cfg }).catch((e) => console.warn('[telemetry-api] configure failed:', e));
   });
+  // AI Agent Bridge: same pattern (desktop only — the backend never binds on mobile).
+  $effect(() => {
+    if (!hasAgentBridge) return;
+    const cfg = $settings.agentBridge;
+    void invoke('bridge_configure', { config: cfg }).catch((e) => console.warn('[agent-bridge] configure failed:', e));
+  });
   // NTRIP / RTK corrections: same pattern — push the persisted config on start + every change.
   // The start-up push is what auto-starts the client on launch when it was left enabled; the
   // backend treats an unchanged config as a no-op.
@@ -1322,6 +1329,11 @@
   onMount(() => {
     startDetachedVideo();
     return () => stopDetachedVideo();
+  });
+
+  // AI Agent Bridge controller: draft listeners + editor-state sync (desktop only, no-op elsewhere).
+  onMount(() => {
+    initAgentBridge();
   });
 
   function toggleNavPanel() {
@@ -4579,6 +4591,7 @@
             airspace={airspaceSettings}
             rcControl={$settings.rcControl}
             telemetryApi={$settings.telemetryApi}
+            agentBridge={$settings.agentBridge}
             ntrip={$settings.ntrip}
             updateCheck={$settings.updateCheck}
             {isWidgetActive}

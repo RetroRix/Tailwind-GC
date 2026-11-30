@@ -17,6 +17,27 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.19
+
+One headline feature: plan missions *with* an AI assistant, without handing it the aircraft.
+
+-   **The AI Agent Bridge.** Tailwind can now run a local MCP server (Settings → **AI Agent
+    Bridge**, off by default, desktop only) that an AI assistant on the same computer —
+    Claude or any other MCP client — connects to. The assistant can **read** what Tailwind
+    knows: link state, live telemetry, the mission stored on the FC, the mission in the
+    editor, geofences, the flight logbook, and the parameter list you downloaded (with the
+    same plain-language readings the Parameters tab shows). And it can **draft**: place a
+    mission into the editor from a waypoint list, generate a survey with Tailwind's own
+    survey generator, or lay out a geofence in the fence editor — all as ordinary editor
+    drafts you review on the map and upload manually, exactly as today.
+-   **A hard safety boundary.** The bridge has no arm, takeoff, mode-change, mission-upload
+    or parameter-write capability at all — asking for one is refused, in words. It listens
+    on 127.0.0.1 only (never the network), every request needs a token generated on your
+    computer (shown in Settings, regenerable), and a `🤖` chip in the status bar names the
+    agent whenever one is connected. With no FC connected, reads answer honestly that
+    there is no data. Full details and a worked example: the
+    [AI Agent Bridge guide](guides/ai-agent-bridge.md).
+
 ## What's new in Tailwind v1.1.0-tailwind.18
 
 The improvements batch: the full set from the November 23 upstream review, plus two

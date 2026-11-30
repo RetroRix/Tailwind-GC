@@ -73,6 +73,11 @@ export const hasDbCompact = !isMobile;
  *  2026-11-13 for tablets). Planned to come back on mobile with an external controller, not before 2.1. */
 export const hasRcControl = !isMobile;
 
+/** The AI Agent Bridge (local MCP server) is offered: desktop only. An AI client runs on a
+ *  computer next to the GCS, and a phone has no business exposing an agent endpoint. The
+ *  backend refuses to bind on mobile too. */
+export const hasAgentBridge = !isMobile;
+
 /** True when running inside the macOS WebView (WKWebView) — used to mirror native window-control
  *  placement and drive the native-capture backend (AVFoundation). Excludes iPadOS, which shares the
  *  "Macintosh" user-agent. */
