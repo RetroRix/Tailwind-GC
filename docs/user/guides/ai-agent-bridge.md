@@ -82,7 +82,7 @@ is up and how many agents are connected — handy when troubleshooting.
 | `get_editor_mission` | The mission currently in the editor (your working draft). |
 | `get_geofences` | The fence editor's zones (inclusion/exclusion, polygon/circle, radius, return point). |
 | `list_flights` | The flight logbook (most recent first, with duration, distance, battery use). |
-| `get_flight` | One flight's full summary: times, distance, max altitude/speed, battery, GPS quality, message counts. |
+| `get_flight` | One flight's full summary: times, craft, FC, start location, weather at start, max altitude/speed, distances, battery used, notes. |
 | `get_parameters` | The parameter list **after you download it** in the Parameters tab — values with the same plain-language readings the panel shows. Optional name filter. |
 | `get_app_info` | Tailwind version, the active editor, and a small settings summary (units, locale — never credentials). |
 
