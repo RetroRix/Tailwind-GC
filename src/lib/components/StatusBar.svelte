@@ -9,6 +9,7 @@
   import { fcLinkAlive } from '$lib/stores/connection';
   import type { TelemetryData } from '$lib/stores/telemetry';
   import { isArmed } from '$lib/helpers/telemetry';
+  import { bridgeStatus } from '$lib/controllers/agentBridge';
   import PinnedModes from './PinnedModes.svelte';
 
   let {
@@ -60,6 +61,11 @@
       <button class="debug-btn" class:open={debugOpen} onclick={() => debugOpen = !debugOpen} title="MSP Debug Monitor">
         🔧 {$t('statusBar.debug')}
       </button>
+    {/if}
+    {#if $bridgeStatus?.running && $bridgeStatus.clients.length > 0}
+      <span class="agent-chip" title="An AI agent is connected to the AI Agent Bridge (Settings → AI Agent Bridge). It can read Tailwind's data and place drafts in the editors — it cannot control the aircraft.">
+        🤖 {$t('settings.agentConnected', { values: { name: $bridgeStatus.clients[0].name } })}
+      </span>
     {/if}
   </div>
   <PinnedModes />
@@ -173,5 +179,16 @@
     color: #f5a623;
     border-color: rgba(245, 166, 35, 0.4);
     background: rgba(245, 166, 35, 0.1);
+  }
+
+  .agent-chip {
+    margin-left: 10px;
+    padding: 0 6px;
+    font-size: 11px;
+    color: #7cc7ff;
+    border: 1px solid rgba(124, 199, 255, 0.4);
+    background: rgba(124, 199, 255, 0.08);
+    border-radius: 3px;
+    white-space: nowrap;
   }
 </style>

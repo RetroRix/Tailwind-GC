@@ -317,6 +317,20 @@ export const DEFAULT_TELEMETRY_API: TelemetryApiSettings = {
   rateHz: 5,
 };
 
+// ── AI Agent Bridge (local MCP server for AI assistants — see the user guide) ──
+/** `settings.agentBridge`: pushed to the backend on every change (`bridge_configure`).
+ *  Loopback only, ever — there is deliberately no LAN switch. Desktop only. */
+export interface AgentBridgeSettings {
+  enabled: boolean;
+  /** TCP port on 127.0.0.1 for the MCP endpoint (the Telemetry API owns 27300/27301). */
+  port: number;
+}
+
+export const DEFAULT_AGENT_BRIDGE: AgentBridgeSettings = {
+  enabled: false,
+  port: 27302,
+};
+
 // ── NTRIP / RTK corrections ────────────────────────────────────────────────────
 /** `settings.ntrip`: pushed to the backend on every change (`ntrip_configure`). The client streams
  *  RTCM3 from the caster and forwards it to a connected MAVLink vehicle as GPS_RTCM_DATA.
@@ -512,6 +526,8 @@ export interface AppSettings {
   /** Startup update check (GitHub releases) — channel + skipped version. */
   updateCheck: UpdateCheckSettings;
   telemetryApi: TelemetryApiSettings;
+  /** AI Agent Bridge (local MCP server) — off by default, desktop only. */
+  agentBridge: AgentBridgeSettings;
   /** NTRIP / RTK corrections client (caster connection + credentials). */
   ntrip: NtripSettings;
 }
@@ -605,6 +621,7 @@ const defaults: AppSettings = {
   rcControl: DEFAULT_RC_CONTROL,
   updateCheck: DEFAULT_UPDATE_CHECK,
   telemetryApi: DEFAULT_TELEMETRY_API,
+  agentBridge: DEFAULT_AGENT_BRIDGE,
   ntrip: DEFAULT_NTRIP,
 };
 
@@ -701,6 +718,10 @@ function load(): AppSettings {
             : (typeof pt.udp === 'boolean' ? pt.udp : DEFAULT_TELEMETRY_API.udp);
           return { ...DEFAULT_TELEMETRY_API, ...pt, udp };
         })(),
+        agentBridge: {
+          ...DEFAULT_AGENT_BRIDGE,
+          ...(parsed.agentBridge ?? {}),
+        },
         ntrip: {
           ...DEFAULT_NTRIP,
           ...(parsed.ntrip ?? {}),

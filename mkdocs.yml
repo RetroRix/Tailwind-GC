@@ -111,6 +111,7 @@ nav:
       - Offline Maps: guides/offline-maps.md
       - Your own maps: guides/custom-maps.md
       - Relay & forwarding: guides/relay-and-forwarding.md
+      - AI Agent Bridge: guides/ai-agent-bridge.md
   - Reference:
       - Settings: reference/settings.md
       - Telemetry API: reference/telemetry-api.md

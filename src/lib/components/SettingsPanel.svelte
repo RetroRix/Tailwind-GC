@@ -22,12 +22,12 @@
     focusCustomMap, customMapName,
   } from '$lib/stores/customMaps';
   import { WIDGET_DEFS } from '$lib/config/widgetRegistry';
-  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_NTRIP } from '$lib/stores/settings';
+  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_AGENT_BRIDGE, DEFAULT_NTRIP } from '$lib/stores/settings';
   import { panelState, type SettingsTab } from '$lib/stores/panelState';
   import { resetGcsManual, gcsManuallySet } from '$lib/stores/gcsLocation';
-  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol, NtripSettings } from '$lib/stores/settings';
+  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, AgentBridgeSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol, NtripSettings } from '$lib/stores/settings';
   import { revealItemInDir, openPath } from '@tauri-apps/plugin-opener';
-  import { isAndroid, isMobile, hasCustomMaps, hasDbCompact, hasRcControl } from '$lib/platform';
+  import { isAndroid, isMobile, hasCustomMaps, hasDbCompact, hasRcControl, hasAgentBridge } from '$lib/platform';
   import { updateKind } from '$lib/controllers/updateCheck';
   import { blackboxDecoderVersion, blackboxLegacyMode, downloadBlackboxDecode } from '$lib/stores/flightlog';
   import type { TileCacheStats } from '$lib/cache/tileCache';
@@ -86,6 +86,7 @@
     airspace = DEFAULT_AIRSPACE,
     rcControl = DEFAULT_RC_CONTROL,
     telemetryApi = DEFAULT_TELEMETRY_API,
+    agentBridge = DEFAULT_AGENT_BRIDGE,
     ntrip = DEFAULT_NTRIP,
     updateCheck = DEFAULT_UPDATE_CHECK,
     isWidgetActive = (_widgetId: string) => false,
@@ -144,6 +145,7 @@
     airspace?: AirspaceSettings;
     rcControl?: RcControlSettings;
     telemetryApi?: TelemetryApiSettings;
+    agentBridge?: AgentBridgeSettings;
     ntrip?: NtripSettings;
     updateCheck?: UpdateCheckSettings;
     isWidgetActive?: (widgetId: string) => boolean;
@@ -314,6 +316,28 @@
     const id = setInterval(() => void poll(), 2000);
     return () => { alive = false; clearInterval(id); };
   });
+  /** Patch the nested AI Agent Bridge settings (whole object, onPatch merges shallowly). */
+  function patchAgentBridge(partial: Partial<AgentBridgeSettings>) {
+    onPatch({ agentBridge: { ...agentBridge, ...partial } });
+  }
+  // Live bridge status (endpoint, connected agents, token, bind error) — polled while enabled.
+  type BridgeStatusT = { running: boolean; endpoint: string | null; port: number; token: string | null; clients: { name: string; version: string }[]; error: string | null };
+  let bridgeStatusState = $state<BridgeStatusT | null>(null);
+  $effect(() => {
+    if (!agentBridge.enabled) { bridgeStatusState = null; return; }
+    let alive = true;
+    const poll = async () => {
+      try { const st = await invoke<BridgeStatusT>('bridge_status', { port: agentBridge.port }); if (alive) bridgeStatusState = st; }
+      catch (e) { console.warn('[agent-bridge] status failed:', e); }
+    };
+    void poll();
+    const id = setInterval(() => void poll(), 2000);
+    return () => { alive = false; clearInterval(id); };
+  });
+  async function regenerateBridgeToken() {
+    try { bridgeStatusState = await invoke<BridgeStatusT>('bridge_regenerate_token', { port: agentBridge.port }); }
+    catch (e) { console.warn('[agent-bridge] token regeneration failed:', e); }
+  }
   function patchAirspace(partial: Partial<AirspaceSettings>) {
     onPatch({ airspace: { ...airspace, ...partial } });
   }
@@ -988,6 +1012,47 @@
         </div>
       {/if}
 
+      <!-- AI Agent Bridge (local MCP server): an AI assistant on this computer can read
+           Tailwind's data and draft missions/fences into the editors. Read + draft only —
+           it can never arm, upload or change anything on the aircraft. Desktop only. -->
+      {#if hasAgentBridge}
+      <div class="s-row" title={$t('settings.agentBridgeHint')}>
+        <label class="s-label" for="agent-bridge-enabled">{$t('settings.agentBridge')}</label>
+        <Toggle checked={agentBridge.enabled} id="agent-bridge-enabled" onchange={(c) => patchAgentBridge({ enabled: c })} />
+      </div>
+      <div class="s-row s-indent" class:s-disabled={!agentBridge.enabled}>
+        <label class="s-label" for="agent-bridge-port">{$t('settings.agentBridgePort')}</label>
+        <input id="agent-bridge-port" class="s-input" type="number" min="1024" max="65535" disabled={!agentBridge.enabled}
+          value={agentBridge.port} onchange={(e) => patchAgentBridge({ port: Number((e.target as HTMLInputElement).value) || 27302 })} />
+      </div>
+      {#if agentBridge.enabled}
+        <div class="s-row s-indent api-status" class:api-error={!!bridgeStatusState?.error}>
+          {#if bridgeStatusState?.error}
+            <span class="s-hint">{$t('settings.agentBridgeError', { values: { error: bridgeStatusState.error } })}</span>
+          {:else if bridgeStatusState?.running}
+            <span class="s-hint">
+              {bridgeStatusState.endpoint}
+              · {bridgeStatusState.clients.length > 0
+                ? $t('settings.agentBridgeConnected', { values: { name: bridgeStatusState.clients.map((c) => c.name).join(', ') } })
+                : $t('settings.agentBridgeNoAgent')}
+            </span>
+          {:else}
+            <span class="s-hint">{$t('settings.agentBridgeStarting')}</span>
+          {/if}
+        </div>
+        {#if bridgeStatusState?.token}
+          <div class="s-row s-indent">
+            <label class="s-label" for="agent-bridge-token">{$t('settings.agentBridgeToken')}</label>
+            <input id="agent-bridge-token" class="s-input" type="text" readonly value={bridgeStatusState.token} />
+            <button class="s-btn" onclick={regenerateBridgeToken}>{$t('settings.agentBridgeRegenerate')}</button>
+          </div>
+          <div class="s-row s-indent">
+            <span class="s-hint">{$t('settings.agentBridgeTokenHint')}</span>
+          </div>
+        {/if}
+      {/if}
+      {/if}
+
       <!-- Radar (foreign-vehicle tracking) — master + per-system enables. -->
       <div class="s-row">
         <label class="s-label" for="radar-enabled">{$t('settings.radarTracking')}</label>
@@ -1234,6 +1299,18 @@
     font-size: 12px;
   }
   .s-select { min-width: 80px; }
+  .s-btn {
+    height: 28px;
+    padding: 0 10px;
+    background: #434343;
+    border: 1px solid #555;
+    border-radius: 4px;
+    color: #e0e0e0;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .s-btn:hover { background: #4f4f4f; }
 
   .path-picker-row { display: flex; gap: 6px; align-items: center; }
   .custom-maps-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

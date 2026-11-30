@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 mod aero;
+mod agent_bridge;
 #[cfg(target_os = "android")]
 mod android;
 mod child_env;
@@ -152,6 +153,7 @@ use mission::store::MissionStore;
 use state::AppState;
 use ntrip::{ntrip_configure, ntrip_status, NtripService};
 use telemetry_api::{telemetry_api_configure, telemetry_api_set_gcs, telemetry_api_status, TelemetryApi};
+use agent_bridge::{bridge_configure, bridge_regenerate_token, bridge_status, bridge_sync_editor, AgentBridge};
 use telemetry_forward::{relay_configure, relay_clear, RelayHub};
 
 /// True when a `.portable` marker file sits next to the executable. Used both to
@@ -638,6 +640,7 @@ pub fn run() {
         .manage(TerrainProvider::new())
         .manage(RelayHub::new())
         .manage(TelemetryApi::new())
+        .manage(AgentBridge::new())
         .manage(NtripService::new())
         .manage(weather::service::WeatherService::new())
         .manage(HidManager::new())
@@ -906,6 +909,10 @@ pub fn run() {
             telemetry_api_configure,
             telemetry_api_status,
             telemetry_api_set_gcs,
+            bridge_configure,
+            bridge_status,
+            bridge_regenerate_token,
+            bridge_sync_editor,
             ntrip_configure,
             ntrip_status,
             hid_start,
