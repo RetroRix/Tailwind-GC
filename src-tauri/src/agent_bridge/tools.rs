@@ -172,7 +172,7 @@ pub fn tool_defs() -> Value {
                 "altitude_m": { "type": "number", "description": "Survey altitude in metres (default 50)." },
                 "line_spacing_m": { "type": "number", "description": "Distance between survey lines in metres (default 30)." },
                 "speed_mps": { "type": "number", "description": "Survey speed in m/s (default: the generator's 15)." },
-                "alt_reference": { "type": "string", "enum": ["relative", "amsl", "ground"], "description": "Altitude reference (default relative)." }
+                "alt_reference": { "type": "string", "enum": ["relative", "amsl", "agl"], "description": "Altitude reference (default relative). 'agl' = above ground level (terrain-following)." }
             }, "required": ["shape"] }
         },
         {
@@ -230,7 +230,7 @@ fn snapshot(shared: &BridgeShared) -> Option<EditorSnapshot> {
 
 /// Which editor a draft targets: the frontend's word when it has synced, else the link's
 /// protocol (MSP → INAV editor, anything else → ArduPilot editor).
-fn active_editor(shared: &BridgeShared, fx: &dyn BridgeEffects) -> String {
+fn active_editor(shared: &BridgeShared, fx: &Arc<dyn BridgeEffects>) -> String {
     if let Some(s) = snapshot(shared) {
         return s.active_editor;
     }
@@ -699,7 +699,7 @@ fn tool_draft_survey(shared: &Arc<BridgeShared>, fx: &Arc<dyn BridgeEffects>, ar
         "altitudeM": args.get("altitude_m").and_then(|v| v.as_f64()).unwrap_or(50.0),
         "lineSpacingM": args.get("line_spacing_m").and_then(|v| v.as_f64()).unwrap_or(30.0),
         "speedMps": args.get("speed_mps").and_then(|v| v.as_f64()),
-        "altMode": args.get("alt_reference").and_then(|v| v.as_str()).unwrap_or("relative"),
+        "altReference": args.get("alt_reference").and_then(|v| v.as_str()).unwrap_or("relative"),
         "orientationDeg": args.get("orientation_deg").and_then(|v| v.as_f64()),
     });
     if payload["altitudeM"].as_f64().is_none_or(|a| a <= 0.0) || payload["lineSpacingM"].as_f64().is_none_or(|s| s <= 0.0) {

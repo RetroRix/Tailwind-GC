@@ -35,7 +35,6 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Listener, State};
 
-use effects::TauriEffects;
 use http::McpServer;
 use state::{BridgeShared, ClientInfo, EditorSnapshot};
 
@@ -174,7 +173,7 @@ impl AgentBridge {
         if running.take().is_some() {
             std::thread::sleep(std::time::Duration::from_millis(120));
         }
-        let fx: Arc<dyn effects::BridgeEffects> = Arc::new(TauriEffects { app: app.clone() });
+        let fx: Arc<dyn effects::BridgeEffects> = Arc::new(effects::TauriEffects { app: app.clone() });
         match McpServer::open(cfg.port, self.shared.clone(), fx) {
             Ok(server) => {
                 let endpoint = format!("http://{}/mcp", server.addr());
@@ -242,7 +241,11 @@ fn generate_token() -> String {
     seed.extend_from_slice(&std::process::id().to_le_bytes());
     seed.extend_from_slice(&RandomState::new().build_hasher().finish().to_le_bytes());
     seed.extend_from_slice(&std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos().to_le_bytes()).unwrap_or([0; 16]));
-    format!("{:x}", md5::compute(seed))
+    // The md-5 crate's digest API (there is no md5::compute — that's the other crate).
+    use md5::{Digest, Md5};
+    let mut hasher = Md5::new();
+    hasher.update(&seed);
+    format!("{:x}", hasher.finalize())
 }
 
 fn persist_token(token: &str) {
