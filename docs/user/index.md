@@ -17,6 +17,17 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.20
+
+A one-fix maintenance release, ported from upstream Kite GC (PR #378).
+
+-   **INAV missions: the RTH line now ends at home.** The dashed line of an RTH entry
+    was drawn to waypoint 1 on the 2D and the 3D map. It now runs to the home
+    reference — the "L" launch marker, which mirrors the flight controller's home
+    position when one is set — and no line is drawn when there is no home reference.
+    An RTH without landing is also labelled plainly "RTH" on the map and "Land: No"
+    in the panel (the old "hover" wording did not fit fixed-wing aircraft).
+
 ## What's new in Tailwind v1.1.0-tailwind.19
 
 One headline feature: plan missions *with* an AI assistant, without handing it the aircraft.
