@@ -17,6 +17,37 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.21
+
+A maintenance release, ported from upstream Kite GC (PRs #376, #380, #381, #383,
+#385, #393 and #404 — the full 1.0.3 fix set).
+
+-   **INAV missions: a JUMP now shows and takes the number you see.** A JUMP entry
+    displayed one waypoint number but uploaded another; it now uses the displayed
+    number, and a jump whose target waypoint was removed falls back to a valid
+    target instead of pointing nowhere.
+-   **3D map: a double-clicked aircraft or traffic contact can be left again.**
+    Cesium's built-in tracking held the camera and fought Tailwind's own camera
+    modes (FPV could render black, a later zoom could fail). Clicking elsewhere,
+    switching camera mode or returning to the 2D map now releases the track
+    cleanly.
+-   **Blackbox logs: the start time is no longer shifted twice.** INAV writes the
+    header time with its UTC offset; the import applied the offset a second time.
+-   **Flight replay: the track colour legend now follows your unit settings**
+    instead of always showing the defaults.
+-   **Airspace Manager: the OpenAIP overlay is off in the 1.x line.** OpenAIP
+    removed the area query from its public API, so every request failed and the
+    manager stayed empty. The provider is locked to "None" (a stored provider
+    and key are kept untouched), and the Nearby list now says why it is empty.
+    Upstream's replacement — loading OpenAIP per country with a disk cache —
+    is a 2.0 feature, listed for a pick in the weekly report.
+-   **Portable copies keep their RC profiles beside the executable**
+    (`data/HID-Profiles`) instead of writing into the user profile.
+-   **RC control: an Xbox controller over Bluetooth is now read through XInput.**
+    Over Bluetooth LE the pad was listed but its readings never arrived; the
+    XInput fallback now also fires in that case, with foreground and
+    single-pad guards.
+
 ## What's new in Tailwind v1.1.0-tailwind.20
 
 A one-fix maintenance release, ported from upstream Kite GC (PR #378).
