@@ -101,6 +101,7 @@
     buildDisplayNumbers, isFlightPathWp, findMissionEndIndex, findPreviousGeoWp,
   } from "$lib/helpers/missionGeometry";
   import { resolveMissionAltitudes, type WpMsl } from "$lib/helpers/terrainProfile";
+  import { terrainWarning, refreshTerrainWarning, type TerrainWarning } from "$lib/stores/terrainWarning";
   import { sunAltitudeDeg, cesiumLikeBrightness } from "$lib/utils/sun";
   import { ensureUserLocation, resolveUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import FpvHud from "$lib/components/FpvHud.svelte";
@@ -309,6 +310,10 @@
   let unsubProviderWatch: (() => void) | undefined;
   let unsubCustomFocus3d: (() => void) | undefined;
   let unsubMissionStore: (() => void) | undefined;
+  // Terrain path warning (Tailwind .22): banner state + the red highlight entities.
+  let twState = $state<TerrainWarning | null>(null);
+  let unsubTerrainWarning: (() => void) | undefined;
+  let terrainWarnEntities: Cesium.Entity[] = [];
   let unsubShowMissionStore: (() => void) | undefined;
   let unsubReplayStore: (() => void) | undefined;
   let unsubLaunchStore: (() => void) | undefined;
@@ -1431,6 +1436,9 @@
       // Safehome green (max-distance) ring is disarmed-only → redraw on arm-state change (mirror 2D).
       if (armed !== lastSafehomeArmed3d) { lastSafehomeArmed3d = armed; updateSafehome3D(); }
 
+      // Terrain path warning (.22): signature-guarded inside, so a per-tick call is cheap.
+      void refreshTerrainWarning();
+
       // Decide clear-on-connect from the first telemetry frame after a connect: wipe the map only if the
       // UAV is DISARMED. If armed, assume a connection recovery and keep the existing track.
       if (pendingConnectArmCheck) {
@@ -1637,7 +1645,9 @@
     });
 
     // Mission overlay — re-render on mission / visibility / launch changes.
-    unsubMissionStore = mission.subscribe((m) => { curMission = m; scheduleMissionRender(); });
+    unsubMissionStore = mission.subscribe((m) => { curMission = m; scheduleMissionRender(); void refreshTerrainWarning(); });
+    // Terrain path warning (.22): banner + highlight follow the checker store.
+    unsubTerrainWarning = terrainWarning.subscribe((w) => { twState = w; updateTerrainWarning3D(); });
     unsubShowMissionStore = showMission.subscribe((v) => { curShowMission = v; scheduleMissionRender(); });
     unsubReplayStore = replayActive.subscribe((v) => {
       // Leaving replay (replay → live/planning) is a source switch → always wipe.
@@ -1650,7 +1660,7 @@
     // Active target WP (live MSP_NAV_STATUS / replay) → re-render so its pulsing glow follows the FC.
     unsubActiveWp3d = activeWpNumber.subscribe((v) => { curActiveWp3d = v; scheduleMissionRender(); });
     // ArduPilot mission overlay + autopilot-system switch (3D mirror of the 2D MissionLayer switcher).
-    unsubArduMission = arduMission.subscribe((m) => { curArduMission = m; scheduleMissionRender(); });
+    unsubArduMission = arduMission.subscribe((m) => { curArduMission = m; scheduleMissionRender(); void refreshTerrainWarning(); });
     unsubAutopilot = autopilotSystem.subscribe((s) => { curAutopilotSystem = s; scheduleMissionRender(); });
 
     // Foreign-vehicle contacts: click to select (sync with list/2D), hover → pointer cursor.
@@ -1771,6 +1781,7 @@
     unsubCustomFocus3d?.();
     clearSearchPin3d();
     unsubMissionStore?.();
+    unsubTerrainWarning?.();
     unsubShowMissionStore?.();
     unsubReplayStore?.();
     unsubLaunchStore?.();
@@ -2775,6 +2786,35 @@
       geozone3dViolationEntities.push(viewer.entities.add({
         polyline: { positions, arcType: Cesium.ArcType.NONE, width: 5, material: Cesium.Color.fromCssColorString("#ff2d2d") },
       }));
+    }
+    viewer.scene.requestRender();
+  }
+
+  /** Terrain path warning highlight (Tailwind .22): a red line over the stretch of
+   *  path with the lowest terrain clearance + a pin at the worst point, drawn at the
+   *  path's MSL height (+ geoid offset, like the mission line). Only for caution /
+   *  danger — a clear path draws nothing. */
+  function updateTerrainWarning3D() {
+    if (!viewer) return;
+    for (const e of terrainWarnEntities) viewer.entities.remove(e);
+    terrainWarnEntities = [];
+    const w = twState;
+    if (w && (w.status === 'caution' || w.status === 'danger') && w.highlight.length >= 2) {
+      const color = Cesium.Color.fromCssColorString(w.status === 'danger' ? '#ff2d2d' : '#f4c020');
+      terrainWarnEntities.push(viewer.entities.add({
+        polyline: {
+          positions: w.highlight.map((p) => Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.altMsl + geoidOffset)),
+          arcType: Cesium.ArcType.NONE,
+          width: 6,
+          material: color,
+        },
+      }));
+      if (w.worst) {
+        terrainWarnEntities.push(viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(w.worst.lon, w.worst.lat, w.worst.altMsl + geoidOffset),
+          point: { pixelSize: 12, color, outlineColor: Cesium.Color.WHITE, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+        }));
+      }
     }
     viewer.scene.requestRender();
   }
@@ -4235,6 +4275,7 @@
     // Recolour the violating legs in sync with the mission line (same geoidOffset + redraw timing) so the
     // red sits exactly on the path — not a stale overlay drawn before the geoid resolved.
     updateGeozoneViolations3D();
+    updateTerrainWarning3D(); // .22: same sync for the terrain-clearance highlight
     syncContinuousRender(); // (de)activate continuous rendering for the pulse
     viewer.scene.requestRender();
   }
@@ -5552,6 +5593,24 @@
     <button class="map-control-btn map-zoom-btn" use:holdRepeat={{ step: () => zoom3D(-1), hold: () => zoom3D(-1, ZOOM_HOLD_PART), everyMs: ZOOM_HOLD_MS }} title="Zoom out" aria-label="Zoom out">-</button>
   </div>
 
+  {#if twState && twState.status !== 'idle' && twState.status !== 'ok'}
+    <!-- Terrain path warning (Tailwind .22): danger / caution / honest no-data. A clear
+         path (status ok) and no path (idle) show nothing. -->
+    <div class="terrain-warn-banner" class:danger={twState.status === 'danger'} class:caution={twState.status === 'caution'} class:nodata={twState.status === 'nodata'} role="alert">
+      {#if twState.status === 'danger'}
+        ⚠ {$t('terrainWarn.danger', { values: { clearance: Math.round(twState.minClearanceM ?? 0), terrain: Math.round(twState.worst?.terrainM ?? 0) } })}
+      {:else if twState.status === 'caution'}
+        ⚠ {$t('terrainWarn.caution', { values: { clearance: Math.round(twState.minClearanceM ?? 0) } })}
+      {:else}
+        {$t('terrainWarn.nodata')}
+      {/if}
+      <span class="tw-src">{$t(twState.source === 'live' ? 'terrainWarn.livePath' : 'terrainWarn.missionRoute')}</span>
+      {#if twState.unknownSamples > 0 && twState.status !== 'nodata'}
+        <span class="tw-src">{$t('terrainWarn.partial')}</span>
+      {/if}
+    </div>
+  {/if}
+
   {#if guided3d}
     <!-- Guided "Fly Here" form (onGuided3dClick); positioned by placeGuided3d, hidden until placed. -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -5582,6 +5641,27 @@
     height: 100%;
     position: relative;
   }
+
+  /* Terrain path warning banner (Tailwind .22) — top-centre of the 3D view. */
+  .terrain-warn-banner {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    max-width: min(92%, 640px);
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+  .terrain-warn-banner.danger { background: rgba(178, 24, 24, 0.92); color: #fff; border: 1px solid #ff6b6b; }
+  .terrain-warn-banner.caution { background: rgba(146, 104, 10, 0.92); color: #fff3d6; border: 1px solid #f4c020; }
+  .terrain-warn-banner.nodata { background: rgba(40, 44, 52, 0.9); color: #d7dde6; border: 1px solid rgba(255, 255, 255, 0.35); font-weight: 500; }
+  .terrain-warn-banner .tw-src { opacity: 0.8; font-weight: 500; margin-left: 6px; font-size: 11.5px; }
 
   .cesium-container {
     width: 100%;

@@ -49,7 +49,8 @@
   import { autopilotSystem } from "$lib/stores/autopilotContext";
   import { arduMission, arduVehicleClass, arduEditMode } from "$lib/stores/missionArdupilot";
   import { activeSurveyPattern, surveyDraw, addSurveyDrawPoint } from "$lib/stores/surveyPattern.svelte";
-  import { guidedActive, guidedTarget, activeMode, guidedParams, fcLoiterRadius, type GuidedParams } from "$lib/controllers/vehicleControl";
+  import { guidedActive, guidedTarget, activeMode, guidedParams, fcLoiterRadius, controlAvailable, roiTarget, setRoi, clearRoi, type GuidedParams } from "$lib/controllers/vehicleControl";
+  import { activeWpNumber } from "$lib/stores/navStatus";
   import { guidedClickArmed, mapClickOwnedByEditor, guidedTargetMultirotor, sendGuidedTarget } from "$lib/controllers/guidedClick";
   import GuidedTargetForm from "$lib/components/control/GuidedTargetForm.svelte";
   import { cmdHasLocation } from "$lib/helpers/arduCommandCatalog";
@@ -58,7 +59,7 @@
   import { panelDockRight } from "$lib/stores/panelDock";
   import { requestFrame, cancelFrame } from "$lib/helpers/frameLimiter";
   import { holdRepeat } from "$lib/helpers/holdRepeat";
-  import { destinationPoint, haversineDistance } from "$lib/utils/geo";
+  import { destinationPoint, haversineDistance, bearing } from "$lib/utils/geo";
   import { buildApproachGeometry } from "$lib/helpers/autolandGeometry";
   import MissionLayer from "./mission/MissionLayer.svelte";
   import SurveyPatternLayer from "./mission/SurveyPatternLayer.svelte";
@@ -553,13 +554,31 @@
   // handled by their subscriptions).
   $effect(() => { gcsMode; $gcsWatchPaused; if (map) updateGcsMarker(); });
 
-  /** Right-click on the empty map → "Set GCS here" (manual mode only). */
+  /** Right-click on the empty map → context actions for that point: "Set GCS here"
+   *  (manual GCS mode) and the Region of Interest actions (MAVLink connected, Tailwind
+   *  .22 — DO_SET_ROI_LOCATION / DO_SET_ROI_NONE through the guided-command path). */
   function onMapContextMenu(e: L.LeafletMouseEvent) {
-    if (gcsMode !== "manual") return;
     const { lat, lng } = e.latlng;
-    openContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, [
-      { label: get(t)("settings.gcsSetHere"), icon: "📡", action: () => setGcsManual(lat, lng) },
-    ]);
+    const items: { label: string; icon: string; action: () => void }[] = [];
+    if (gcsMode === "manual") {
+      items.push({ label: get(t)("settings.gcsSetHere"), icon: "📡", action: () => setGcsManual(lat, lng) });
+    }
+    if (get(controlAvailable)) {
+      items.push({
+        label: get(t)("map.setRoiHere"), icon: "🎯",
+        action: () => {
+          // Point-of-interest altitude: the aircraft's current MSL altitude when it has
+          // a fix (the usual "look at what's beside me" case), else 0 (ground point).
+          const tel = get(telemetry);
+          void setRoi(lat, lng, tel.fixType >= 2 ? tel.altMsl : 0);
+        },
+      });
+      if (get(roiTarget)) {
+        items.push({ label: get(t)("map.clearRoi"), icon: "🚫", action: () => void clearRoi() });
+      }
+    }
+    if (!items.length) return;
+    openContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, items);
   }
 
   // ── Airspace Manager (aeronautical data) 2D layer ──
@@ -726,6 +745,127 @@
     } else if (guidedLoiterRing) {
       guidedLoiterRing.remove();
       guidedLoiterRing = undefined;
+    }
+  }
+
+  // ── Map lines (Mission-Planner-style bearing lines, Tailwind .22) ──────
+  // Heading / track / target / home lines from the aircraft, each individually
+  // toggleable in Settings → Map (`settings.mapLines`); the trail toggle gates the
+  // existing trail drawing in the telemetry subscription. The target line is labelled
+  // with the nav bearing + ETA (or distance when too slow for an ETA to mean much).
+  let mapLinesLayer: L.LayerGroup | undefined;
+  let mapLineEls: { heading?: L.Polyline; track?: L.Polyline; target?: L.Polyline; home?: L.Polyline; targetLabel?: L.Marker } = {};
+
+  /** The point the FC is currently navigating to, for the target line: the Guided
+   *  target when one is live, else the active mission waypoint (either stack). */
+  function currentNavTarget(): { lat: number; lon: number } | null {
+    const gt = get(guidedTarget);
+    if (gt && get(connection).status === 'connected') return gt;
+    const n = get(activeWpNumber);
+    if (n <= 0) return null;
+    if (get(autopilotSystem) === 'inav') {
+      const wp = get(geoWaypoints)[n - 1];
+      return wp ? { lat: toDeg(wp.lat), lon: toDeg(wp.lon) } : null;
+    }
+    const located = get(arduMission).filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
+    const wp = located[n - 1];
+    return wp ? { lat: wp.lat / 1e7, lon: wp.lon / 1e7 } : null;
+  }
+
+  function setLine(key: 'heading' | 'track' | 'target' | 'home', pts: [number, number][] | null, opts: L.PolylineOptions) {
+    if (!map || !mapLinesLayer) return;
+    const cur = mapLineEls[key];
+    if (!pts) {
+      if (cur) { mapLinesLayer.removeLayer(cur); mapLineEls[key] = undefined; }
+      return;
+    }
+    if (cur) cur.setLatLngs(pts);
+    else mapLineEls[key] = L.polyline(pts, { interactive: false, ...opts }).addTo(mapLinesLayer);
+  }
+
+  function updateMapLines(t: { lat: number; lon: number; yaw: number; course: number; groundSpeed: number; fixType: number }) {
+    if (!map) return;
+    if (!mapLinesLayer) mapLinesLayer = L.layerGroup().addTo(map);
+    const cfg = get(settings).mapLines;
+    const valid = t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon);
+    if (!valid || (!cfg.heading && !cfg.track && !cfg.target && !cfg.home)) {
+      mapLinesLayer.clearLayers();
+      mapLineEls = {};
+      return;
+    }
+    // Lead distance: how far the aircraft travels in 15 s, clamped so the lines stay
+    // useful zoomed in (≥150 m) and don't run off the chart when fast (≤3 km).
+    const leadM = Math.min(3000, Math.max(150, t.groundSpeed * 15));
+    const from: [number, number] = [t.lat, t.lon];
+    const along = (deg: number): [number, number] => {
+      const d = destinationPoint(t.lat, t.lon, deg, leadM);
+      return [d.lat, d.lon];
+    };
+    setLine('heading', cfg.heading ? [from, along(t.yaw)] : null,
+      { color: '#37a8db', weight: 2, opacity: 0.9 });
+    setLine('track', cfg.track && t.groundSpeed > DIR_COG_MIN_SPEED ? [from, along(t.course)] : null,
+      { color: '#f5b041', weight: 2, opacity: 0.9 });
+    const home = get(homePosition);
+    setLine('home', cfg.home && home.set ? [from, [home.lat, home.lon]] : null,
+      { color: '#e8e8e8', weight: 1.5, opacity: 0.7, dashArray: '3 6' });
+
+    const tgt = cfg.target ? currentNavTarget() : null;
+    setLine('target', tgt ? [from, [tgt.lat, tgt.lon]] : null,
+      { color: '#59aa29', weight: 2, opacity: 0.9, dashArray: '8 5' });
+    if (tgt) {
+      const distM = haversineDistance(t.lat, t.lon, tgt.lat, tgt.lon);
+      const brg = Math.round(bearing(t.lat, t.lon, tgt.lat, tgt.lon));
+      let label: string;
+      if (t.groundSpeed > 1) {
+        const etaS = distM / t.groundSpeed;
+        const mm = Math.floor(etaS / 60);
+        const ss = Math.round(etaS % 60);
+        label = `${brg}° · ETA ${mm}:${String(ss).padStart(2, '0')}`;
+      } else {
+        label = `${brg}° · ${distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${Math.round(distM)} m`}`;
+      }
+      const mid: [number, number] = [(t.lat + tgt.lat) / 2, (t.lon + tgt.lon) / 2];
+      const icon = L.divIcon({
+        className: 'mapline-label-icon',
+        html: `<div style="background: rgba(20,30,20,0.82); color: #bfe6b0; border: 1px solid rgba(89,170,41,0.7); border-radius: 4px; padding: 1px 5px; font-size: 10.5px; font-weight: 600; white-space: nowrap;">${label}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+      if (mapLineEls.targetLabel) {
+        mapLineEls.targetLabel.setLatLng(mid);
+        mapLineEls.targetLabel.setIcon(icon);
+      } else {
+        mapLineEls.targetLabel = L.marker(mid, { icon, interactive: false, zIndexOffset: 460 }).addTo(mapLinesLayer);
+      }
+    } else if (mapLineEls.targetLabel) {
+      mapLinesLayer.removeLayer(mapLineEls.targetLabel);
+      mapLineEls.targetLabel = undefined;
+    }
+  }
+
+  // ── ROI marker (Tailwind .22) ────────────────────────────────────────────
+  let roiMarker: L.Marker | undefined;
+  function updateRoiMarker() {
+    if (!map) return;
+    const roi = get(roiTarget);
+    if (!roi) {
+      if (roiMarker) { roiMarker.remove(); roiMarker = undefined; }
+      return;
+    }
+    const ll: L.LatLngExpression = [roi.lat, roi.lon];
+    if (!roiMarker) {
+      const icon = L.divIcon({
+        className: 'roi-icon',
+        html: `<div style="width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+                           background: rgba(230, 162, 60, 0.9); border: 2px solid #fff; border-radius: 50%;
+                           font-size: 13px; box-shadow: 0 0 6px rgba(0,0,0,0.4);">◎</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
+      roiMarker = L.marker(ll, { icon, interactive: true, zIndexOffset: 465 }).addTo(map);
+      roiMarker.bindTooltip(get(t)('map.roi'), { direction: 'top', offset: [0, -16], opacity: 0.9 });
+    } else {
+      roiMarker.setLatLng(ll);
     }
   }
 
@@ -1291,6 +1431,25 @@
   $effect(() => { void $settings.airspace.layers.rally.d2; void $editMode; void $rallyEditing; if (map) updateRally(); });
   // Toggle the heading/course/turn nose lines on/off (clears or redraws immediately, not just next frame).
   $effect(() => { void $settings.directionLines; if (map) redrawDirLines(); });
+
+  // Map lines (.22): a toggle change redraws from the latest telemetry right away;
+  // turning the trail off also removes the already-drawn trail.
+  $effect(() => {
+    void $settings.mapLines;
+    if (!map) return;
+    const t = get(telemetry);
+    if (t.lastUpdate > 0) updateMapLines(t);
+    if (!$settings.mapLines.trail) {
+      for (const seg of trailSegments) map.removeLayer(seg);
+      trailSegments = [];
+      if (activeTrailLine) { map.removeLayer(activeTrailLine); activeTrailLine = undefined; }
+      trailCurrentPositions = [];
+      trailCurrentColor = '';
+      resetPreArmTrail();
+    }
+  });
+  // ROI marker (.22) follows the roiTarget store.
+  $effect(() => { void $roiTarget; if (map) updateRoiMarker(); });
 
   // Follow mode (bindable prop, see $props above):
   // - free: manual map movement
@@ -2170,12 +2329,16 @@
         }
 
         // Flight trail: colored by flight mode while armed; a thin black
-        // monitoring line while disarmed (pre-arm).
+        // monitoring line while disarmed (pre-arm). The trail is one of the
+        // individually toggleable map lines (Tailwind .22).
         const armed = (t.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
-        if (isValidGpsCoordinate(t.lat, t.lon)) {
+        if (isValidGpsCoordinate(t.lat, t.lon) && get(settings).mapLines.trail) {
           if (armed) updateTrail(t.lat, t.lon, t.flightMode.primary);
           else updatePreArmTrail(t.lat, t.lon);
         }
+
+        // Map lines (heading / track / target / home) follow the same tick.
+        updateMapLines(t);
 
         // Trail reset on arm (home is set centrally in +page → the home marker follows homePosition).
         if (armed && !wasArmed && t.fixType >= 2 && t.lat !== 0) {

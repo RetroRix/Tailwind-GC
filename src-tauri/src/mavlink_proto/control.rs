@@ -145,6 +145,36 @@ pub fn send_rc_release(
     Ok(())
 }
 
+/// One-shot RC channel override burst (action buttons, Tailwind .22): hold ONE channel at
+/// `pwm_us` for `count` frames spaced `interval` apart, every other channel left to the real
+/// receiver (ignore sentinel). ArduPilot applies an override only while frames keep arriving
+/// (RC_OVERRIDE_TIME, ≈3 s by default), so a burst is inherently momentary — the channel
+/// hands back to the receiver when the burst ends and the timeout lapses. There is no
+/// COMMAND_ACK for RC_CHANNELS_OVERRIDE; success means the frames were written to the link.
+pub fn send_rc_override_burst(
+    cmd_tx: &mpsc::Sender<MavlinkCommand>,
+    fc_sysid: u8,
+    channel: u8,
+    pwm_us: u16,
+    count: u8,
+    interval: Duration,
+) -> Result<(), String> {
+    if !(1..=crate::scheduler::rc_tx::MAV_OVERRIDE_CHANNELS as u8).contains(&channel) {
+        return Err(format!("RC channel {channel} out of range"));
+    }
+    let mut us = [0u16; crate::scheduler::rc_tx::MAV_OVERRIDE_CHANNELS];
+    us[(channel - 1) as usize] = pwm_us;
+    let ch = crate::scheduler::rc_tx::override_channels(&us);
+    let msg = super::handler::rc_override_msg(fc_sysid, &ch);
+    for i in 0..count {
+        send(cmd_tx, msg.clone())?;
+        if i + 1 < count {
+            std::thread::sleep(interval);
+        }
+    }
+    Ok(())
+}
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 fn register(cmd_tx: &mpsc::Sender<MavlinkCommand>) -> Result<mpsc::Receiver<MavMessage>, String> {

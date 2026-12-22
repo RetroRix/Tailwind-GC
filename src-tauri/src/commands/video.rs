@@ -238,6 +238,19 @@ pub fn video_rtsp_mjpeg_start(
     allow_hw_decode: Option<bool>,
     mjpeg: State<'_, crate::video::MjpegServer>,
 ) -> Result<serde_json::Value, String> {
+    start_rtsp_mjpeg_on(&mjpeg, &url, require_copy, allow_hw_decode, ended_hook(&app))
+}
+
+/// Shared RTSP→MJPEG start on a given server instance (the primary feed's server, or one of
+/// the extra-feed servers below). Copy-first, transcode-fallback, exactly the primary path's
+/// policy — an extra feed must behave like the main one, just on its own ffmpeg + port.
+fn start_rtsp_mjpeg_on(
+    mjpeg: &crate::video::MjpegServer,
+    url: &str,
+    require_copy: bool,
+    allow_hw_decode: Option<bool>,
+    hook: EndedHook,
+) -> Result<serde_json::Value, String> {
     let reply = |port: u16, t: RtspTranscode| {
         serde_json::json!({ "url": format!("http://127.0.0.1:{port}/"), "transcode": t.label() })
     };
@@ -246,8 +259,8 @@ pub fn video_rtsp_mjpeg_start(
     // (measured on this very stream: 7.4 % of a core against 47.6 % for a transcode), and trying is
     // the only way to know — the mpjpeg muxer rejects anything that isn't MJPEG, so the attempt costs
     // a failed spawn rather than a probe.
-    let copy = MjpegSource::Rtsp { url: &url, transcode: RtspTranscode::Copy };
-    match mjpeg.start(ended_hook(&app), &copy) {
+    let copy = MjpegSource::Rtsp { url, transcode: RtspTranscode::Copy };
+    match mjpeg.start(hook.clone(), &copy) {
         Ok(port) => {
             log::info!("[video] RTSP source already carries MJPEG — stream-copied, no transcode");
             return Ok(reply(port, RtspTranscode::Copy));
@@ -268,9 +281,80 @@ pub fn video_rtsp_mjpeg_start(
     } else {
         RtspTranscode::Software
     };
-    let port = mjpeg.start(ended_hook(&app), &MjpegSource::Rtsp { url: &url, transcode })?;
+    let port = mjpeg.start(hook, &MjpegSource::Rtsp { url, transcode })?;
     log::info!("[video] RTSP MJPEG transcode running ({})", transcode.label());
     Ok(reply(port, transcode))
+}
+
+// ── Extra video feeds 2–4 (multi-feed layouts, Tailwind .22) ─────────────────
+// Three additional, independent MJPEG servers — one per extra feed slot. Each runs its
+// own ffmpeg on its own ephemeral port, started/stopped per slot, so an extra feed can
+// never disturb the primary feed's server. Extra feeds are RTSP-only and always take
+// the MJPEG image path (the primary feed keeps the native/WebRTC paths to itself).
+
+/// Emitted when an extra feed's source dies while live; payload is the slot (0–2).
+pub const EXTRA_FEED_ENDED_EVENT: &str = "video-extra-feed-ended";
+
+/// Managed state: the three extra-feed MJPEG servers (slot 0 = feed 2 … slot 2 = feed 4).
+pub struct ExtraMjpegFeeds {
+    servers: [crate::video::MjpegServer; 3],
+}
+
+impl Default for ExtraMjpegFeeds {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ExtraMjpegFeeds {
+    pub fn new() -> Self {
+        ExtraMjpegFeeds {
+            servers: [
+                crate::video::MjpegServer::new(),
+                crate::video::MjpegServer::new(),
+                crate::video::MjpegServer::new(),
+            ],
+        }
+    }
+
+    fn server(&self, slot: usize) -> Result<&crate::video::MjpegServer, String> {
+        self.servers
+            .get(slot)
+            .ok_or_else(|| format!("extra feed slot {slot} out of range (0–2)"))
+    }
+
+    /// Stop every extra feed (app exit — a surviving ffmpeg would hold its RTSP session).
+    pub fn stop_all(&self) {
+        for s in &self.servers {
+            s.stop();
+        }
+    }
+}
+
+/// Start extra feed `slot` (0–2) on an RTSP source. Returns the local MJPEG URL once the
+/// source has delivered its first bytes, like the primary path.
+#[tauri::command(async)]
+pub fn video_extra_feed_start(
+    app: AppHandle,
+    slot: usize,
+    url: String,
+    feeds: State<'_, ExtraMjpegFeeds>,
+) -> Result<serde_json::Value, String> {
+    let server = feeds.server(slot)?;
+    let hook: EndedHook = {
+        let app = app.clone();
+        Arc::new(move || {
+            let _ = app.emit(EXTRA_FEED_ENDED_EVENT, slot);
+        })
+    };
+    start_rtsp_mjpeg_on(server, &url, false, None, hook)
+}
+
+/// Stop extra feed `slot` (0–2). Async for the same teardown reasons as the primary stop.
+#[tauri::command(async)]
+pub fn video_extra_feed_stop(slot: usize, feeds: State<'_, ExtraMjpegFeeds>) -> Result<(), String> {
+    feeds.server(slot)?.stop();
+    Ok(())
 }
 
 /// Stop the embedded MJPEG server if running. Async: kills ffmpeg and joins the broadcast threads,

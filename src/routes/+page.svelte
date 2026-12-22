@@ -65,6 +65,7 @@
   import LogViewerPanel from "$lib/components/logbook/LogViewerPanel.svelte";
   import MissionPanel from "$lib/components/mission/MissionPanel.svelte";
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
+  import ActionButtonsPanel from "$lib/components/control/ActionButtonsPanel.svelte";
   import ParametersPanel from "$lib/components/ParametersPanel.svelte";
   import RcControlPanel from "$lib/components/control/RcControlPanel.svelte";
   import VirtualSticks from "$lib/components/control/VirtualSticks.svelte";
@@ -119,6 +120,8 @@
   import VideoBackdropMap from "$lib/components/video/VideoBackdropMap.svelte";
   import { LARGE_BASE_VMIN } from "$lib/config/widgetRegistry";
   import FloatingVideoWindow from "$lib/components/video/FloatingVideoWindow.svelte";
+  import MultiFeedWindow from "$lib/components/video/MultiFeedWindow.svelte";
+  import { initExtraFeedListener } from "$lib/stores/extraFeeds";
   import { startDetachedVideo, stopDetachedVideo } from "$lib/controllers/detachedVideo";
   import PhoneVideoDock from "$lib/components/phone/PhoneVideoDock.svelte";
   import MapSearch from "$lib/components/MapSearch.svelte";
@@ -3832,6 +3835,9 @@
   // No-op elsewhere.
   onMount(() => initPulseBlink());
 
+  // Extra video feeds (.22): backend "feed source died" events → per-slot error state.
+  onMount(() => { void initExtraFeedListener(); });
+
   // Startup update check (GitHub releases). Deferred a few seconds so it never competes with launch work;
   // failures are swallowed inside the controller — it must never disrupt the app.
   onMount(() => {
@@ -4458,6 +4464,9 @@
   <!-- ======= FLOATING VIDEO WINDOW (+ its show/hide toggle) ======= -->
   <FloatingVideoWindow left={floatLeft} top={floatTop} width={floatW} height={floatH} vw={logicalW} vh={logicalH} />
 
+  <!-- ======= MULTI-FEED VIDEO WINDOW (Tailwind .22) ======= -->
+  <MultiFeedWindow />
+
   <!-- ======= RIGHT WIDGET PANEL ======= -->
   <div class="zone-side-dock" class:zone-hidden={!$layout.sideDock.visible} class:panel-editing={widgetEditMode} bind:clientWidth={sideDockW} bind:clientHeight={sideDockH}>
     <WidgetPanel
@@ -4571,6 +4580,7 @@
             {airspeedEnabled}
             {windEnabled}
             directionLines={$settings.directionLines}
+            mapLines={$settings.mapLines}
             {mavlinkFullTelemetry}
             {flightLoggingEnabled}
             {flightRecordingEnabled}
@@ -4658,6 +4668,7 @@
           <MissionPanel />
         {:else if activeTab === 'control'}
           <MavCommandPanel />
+          <ActionButtonsPanel />
         {:else if activeTab === 'parameters'}
           <ParametersPanel />
         {:else if activeTab === 'rc-control'}

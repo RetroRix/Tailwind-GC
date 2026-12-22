@@ -393,6 +393,56 @@ export async function setGuided(on: boolean): Promise<boolean> {
   return ok;
 }
 
+/** The active Region of Interest (Tailwind .22), set from the map (right-click → "Set ROI
+ *  here") or cleared from the same menu. Drives the ROI marker on the 2D map. Session-scoped:
+ *  the FC keeps its own ROI across a disconnect, so the marker is dropped when the link goes
+ *  down rather than pretending we still know it. */
+export const roiTarget = writable<{ lat: number; lon: number; altMsl: number } | null>(null);
+
+connection.subscribe((c) => {
+  if (c.status !== 'connected') roiTarget.set(null);
+});
+
+/** Set the ROI at a map point via MAV_CMD_DO_SET_ROI_LOCATION (the existing guided-command
+ *  path — same ACK surfacing as Fly Here). `altMsl` is the altitude of the point of interest
+ *  (metres AMSL); the caller defaults it to the aircraft's current altitude. */
+export async function setRoi(lat: number, lon: number, altMsl: number): Promise<boolean> {
+  const ok = await runCommand('roi', 'mav_set_roi', {
+    lat: Math.round(lat * 1e7),
+    lon: Math.round(lon * 1e7),
+    alt: altMsl,
+  });
+  if (ok) roiTarget.set({ lat, lon, altMsl });
+  return ok;
+}
+
+/** Clear the ROI via MAV_CMD_DO_SET_ROI_NONE. */
+export async function clearRoi(): Promise<boolean> {
+  const ok = await runCommand('roiClear', 'mav_clear_roi');
+  if (ok) roiTarget.set(null);
+  return ok;
+}
+
+// ── Action buttons (Tailwind .22) ──────────────────────────────────────────
+// One-shot outputs fired ONLY by an explicit press in the Action Buttons panel — the
+// same trust class as the quick actions above. Each surfaces through lastFeedback.
+
+/** Drive one servo output (MAV_CMD_DO_SET_SERVO). */
+export function fireServo(channel: number, pwm: number): Promise<boolean> {
+  return runCommand('servo', 'mav_do_set_servo', { channel, pwm });
+}
+
+/** Switch one relay (MAV_CMD_DO_SET_RELAY). `value` is 0 (off) or 1 (on). */
+export function fireRelay(relay: number, value: number): Promise<boolean> {
+  return runCommand('relay', 'mav_do_set_relay', { relay, value });
+}
+
+/** Momentary RC channel override burst (RC_CHANNELS_OVERRIDE, ≈2.5 s — see the backend
+ *  command). No ACK exists for override frames; ok means the burst reached the link. */
+export function fireRcOverride(channel: number, pwm: number): Promise<boolean> {
+  return runCommand('rcOverride', 'mav_rc_override_burst', { channel, pwm });
+}
+
 /** Guided "fly here" — reposition to a clicked point with the current Fly-Here params. If a fixed-wing
  *  heading override is active, clear it first (otherwise ArduPlane keeps flying the heading and ignores
  *  the new waypoint — see headingOverrideActive). */

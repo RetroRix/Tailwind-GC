@@ -22,10 +22,10 @@
     focusCustomMap, customMapName,
   } from '$lib/stores/customMaps';
   import { WIDGET_DEFS } from '$lib/config/widgetRegistry';
-  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_AGENT_BRIDGE, DEFAULT_NTRIP } from '$lib/stores/settings';
+  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_AGENT_BRIDGE, DEFAULT_NTRIP, DEFAULT_MAP_LINES } from '$lib/stores/settings';
   import { panelState, type SettingsTab } from '$lib/stores/panelState';
   import { resetGcsManual, gcsManuallySet } from '$lib/stores/gcsLocation';
-  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, AgentBridgeSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol, NtripSettings } from '$lib/stores/settings';
+  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, AgentBridgeSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol, NtripSettings, MapLinesSettings } from '$lib/stores/settings';
   import { revealItemInDir, openPath } from '@tauri-apps/plugin-opener';
   import { isAndroid, isMobile, hasCustomMaps, hasDbCompact, hasRcControl, hasAgentBridge } from '$lib/platform';
   import { updateKind } from '$lib/controllers/updateCheck';
@@ -66,6 +66,7 @@
     airspeedEnabled = true,
     windEnabled = false,
     directionLines = true,
+    mapLines = DEFAULT_MAP_LINES,
     mavlinkFullTelemetry = false,
     flightLoggingEnabled = false,
     flightRecordingEnabled = false,
@@ -125,6 +126,7 @@
     airspeedEnabled?: boolean;
     windEnabled?: boolean;
     directionLines?: boolean;
+    mapLines?: MapLinesSettings;
     mavlinkFullTelemetry?: boolean;
     flightLoggingEnabled?: boolean;
     flightRecordingEnabled?: boolean;
@@ -943,6 +945,27 @@
       <div class="s-row" title={$t('settings.directionLinesHint')}>
         <label class="s-label" for="direction-lines-toggle">{$t('settings.directionLines')}</label>
         <Toggle checked={directionLines} id="direction-lines-toggle" onchange={(c) => onPatch({ directionLines: c })} />
+      </div>
+      <!-- Map lines (Tailwind .22): Mission-Planner-style bearing lines on the 2D map, one toggle each. -->
+      <div class="s-row s-indent">
+        <label class="s-label" for="mapline-heading">{$t('settings.mapLineHeading')}</label>
+        <Toggle checked={mapLines.heading} id="mapline-heading" onchange={(c) => onPatch({ mapLines: { ...mapLines, heading: c } })} />
+      </div>
+      <div class="s-row s-indent">
+        <label class="s-label" for="mapline-track">{$t('settings.mapLineTrack')}</label>
+        <Toggle checked={mapLines.track} id="mapline-track" onchange={(c) => onPatch({ mapLines: { ...mapLines, track: c } })} />
+      </div>
+      <div class="s-row s-indent" title={$t('settings.mapLineTargetHint')}>
+        <label class="s-label" for="mapline-target">{$t('settings.mapLineTarget')}</label>
+        <Toggle checked={mapLines.target} id="mapline-target" onchange={(c) => onPatch({ mapLines: { ...mapLines, target: c } })} />
+      </div>
+      <div class="s-row s-indent">
+        <label class="s-label" for="mapline-trail">{$t('settings.mapLineTrail')}</label>
+        <Toggle checked={mapLines.trail} id="mapline-trail" onchange={(c) => onPatch({ mapLines: { ...mapLines, trail: c } })} />
+      </div>
+      <div class="s-row s-indent">
+        <label class="s-label" for="mapline-home">{$t('settings.mapLineHome')}</label>
+        <Toggle checked={mapLines.home} id="mapline-home" onchange={(c) => onPatch({ mapLines: { ...mapLines, home: c } })} />
       </div>
       <!-- MAVLink-only: stream everything the FC sends (ignores the two rate knobs above). -->
       <div class="s-row" title={$t('settings.mavlinkFullTelemetryHint')}>
