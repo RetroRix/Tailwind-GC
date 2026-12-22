@@ -312,3 +312,79 @@ pub fn mav_condition_yaw(heading: f32, state: State<'_, AppState>) -> Result<(),
         [heading, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     )
 }
+
+// ── ROI + action-button commands (Tailwind .22) ─────────────────────────────
+
+/// Set a Region of Interest via `MAV_CMD_DO_SET_ROI_LOCATION` (COMMAND_INT for lat/lon
+/// precision, like `mav_reposition`). `lat`/`lon` are degrees × 1e7; `alt` is metres AMSL
+/// (MAV_FRAME_GLOBAL — ArduPilot points the camera/antenna at the 3D point). Sent through
+/// the same guided-command path as Fly Here; the FC acks it.
+#[tauri::command(async)]
+pub fn mav_set_roi(lat: i32, lon: i32, alt: f32, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_command_int(
+        &cmd_tx,
+        fc_sysid,
+        MavFrame::MAV_FRAME_GLOBAL,
+        MavCmd::MAV_CMD_DO_SET_ROI_LOCATION,
+        [0.0, 0.0, 0.0, 0.0],
+        lat,
+        lon,
+        alt,
+    )
+}
+
+/// Clear the Region of Interest via `MAV_CMD_DO_SET_ROI_NONE`.
+#[tauri::command(async)]
+pub fn mav_clear_roi(state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_command_long(
+        &cmd_tx,
+        fc_sysid,
+        MavCmd::MAV_CMD_DO_SET_ROI_NONE,
+        [0.0; 7],
+    )
+}
+
+/// Action button: drive one servo output via `MAV_CMD_DO_SET_SERVO`.
+/// `channel` is the servo output number (1-based, as in SERVOx_FUNCTION), `pwm` in µs.
+#[tauri::command(async)]
+pub fn mav_do_set_servo(channel: u32, pwm: u32, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_command_long(
+        &cmd_tx,
+        fc_sysid,
+        MavCmd::MAV_CMD_DO_SET_SERVO,
+        [channel as f32, pwm as f32, 0.0, 0.0, 0.0, 0.0, 0.0],
+    )
+}
+
+/// Action button: switch one relay via `MAV_CMD_DO_SET_RELAY`. `relay` is the relay
+/// index (0-based), `value` 0 (off) or 1 (on).
+#[tauri::command(async)]
+pub fn mav_do_set_relay(relay: u32, value: u32, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_command_long(
+        &cmd_tx,
+        fc_sysid,
+        MavCmd::MAV_CMD_DO_SET_RELAY,
+        [relay as f32, value as f32, 0.0, 0.0, 0.0, 0.0, 0.0],
+    )
+}
+
+/// Action button: momentary RC channel override — a burst of RC_CHANNELS_OVERRIDE frames
+/// holding `channel` (1-based) at `pwm` µs for ≈2.5 s (10 frames × 250 ms), after which
+/// ArduPilot's RC_OVERRIDE_TIME hands the channel back to the receiver. No ACK exists for
+/// override frames; success means the burst was written to the link.
+#[tauri::command(async)]
+pub fn mav_rc_override_burst(channel: u8, pwm: u16, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_rc_override_burst(
+        &cmd_tx,
+        fc_sysid,
+        channel,
+        pwm,
+        10,
+        std::time::Duration::from_millis(250),
+    )
+}

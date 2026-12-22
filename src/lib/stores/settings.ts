@@ -355,6 +355,80 @@ export const DEFAULT_NTRIP: NtripSettings = {
   password: '',
 };
 
+// ── Map lines (Mission-Planner-style bearing lines on the 2D map — Tailwind .22) ──
+/** `settings.mapLines`: each line individually toggleable. Defaults keep the map close to
+ *  today's look: heading + track + target on (they refine the existing direction-lines
+ *  idea), trail on (the existing flight trail), home off (extra clutter until wanted). */
+export interface MapLinesSettings {
+  /** Line from the aircraft along its heading (nose direction). */
+  heading: boolean;
+  /** Line from the aircraft along its course over ground (actual track). */
+  track: boolean;
+  /** Line from the aircraft to the current nav target (guided target / active waypoint),
+   *  labelled with nav bearing + ETA. */
+  target: boolean;
+  /** The flown position trail behind the aircraft. */
+  trail: boolean;
+  /** Line from the aircraft back to home. */
+  home: boolean;
+}
+
+export const DEFAULT_MAP_LINES: MapLinesSettings = {
+  heading: true,
+  track: true,
+  target: true,
+  trail: true,
+  home: false,
+};
+
+// ── Action buttons (user-built quick actions — Tailwind .22) ─────────────────
+/** What one action button fires when pressed:
+ *  - `servo`: MAV_CMD_DO_SET_SERVO (channel + PWM µs)
+ *  - `relay`: MAV_CMD_DO_SET_RELAY (relay index + 0/1)
+ *  - `mode`:  a flight-mode switch by mode name (resolved against the FC's mode list)
+ *  - `rc`:    an RC_CHANNELS_OVERRIDE burst on one channel (momentary — the FC's
+ *             RC_OVERRIDE_TIME applies, ≈3 s on ArduPilot defaults) */
+export type ActionButtonKind = 'servo' | 'relay' | 'mode' | 'rc';
+
+export interface ActionButtonDef {
+  id: string;
+  label: string;
+  kind: ActionButtonKind;
+  /** servo: output channel 1–16 · relay: relay index 0–5 · rc: RC channel 1–18. */
+  channel: number;
+  /** servo/rc: PWM µs (800–2200) · relay: 0 or 1. Unused for mode. */
+  value: number;
+  /** mode: the flight-mode name (as shown in the FC mode list). */
+  modeName: string;
+}
+
+// ── Multi-feed video (Tailwind .22) ──────────────────────────────────────────
+/** Layout of the multi-feed video window. Feed 1 is always the primary video source;
+ *  feeds 2–4 are extra RTSP sources decoded through the MJPEG path. */
+export type VideoLayout = 'single' | 'dual' | 'quad' | 'pip';
+
+export interface ExtraFeedDef {
+  enabled: boolean;
+  name: string;
+  /** RTSP URL of the extra source. Empty = unconfigured. */
+  url: string;
+}
+
+export interface VideoFeedsSettings {
+  layout: VideoLayout;
+  /** Feeds 2, 3, 4 (index 0 = feed 2). All default off + unconfigured. */
+  extra: ExtraFeedDef[];
+}
+
+export const DEFAULT_VIDEO_FEEDS: VideoFeedsSettings = {
+  layout: 'single',
+  extra: [
+    { enabled: false, name: '', url: '' },
+    { enabled: false, name: '', url: '' },
+    { enabled: false, name: '', url: '' },
+  ],
+};
+
 // ── Connection ─────────────────────────────────────────────────────────────────────────────────────
 /** Which protocol the connection bar starts on. `last` restores the last-used one, which is the
  *  historic behaviour and stays the default; a fixed value overrides that stored choice on every
@@ -530,6 +604,12 @@ export interface AppSettings {
   agentBridge: AgentBridgeSettings;
   /** NTRIP / RTK corrections client (caster connection + credentials). */
   ntrip: NtripSettings;
+  /** Mission-Planner-style bearing lines on the 2D map (Tailwind .22). */
+  mapLines: MapLinesSettings;
+  /** User-built action buttons in the Control tab (Tailwind .22). Empty = panel shows its empty state. */
+  actionButtons: ActionButtonDef[];
+  /** Multi-feed video window layout + extra RTSP feeds 2–4 (Tailwind .22). */
+  videoFeeds: VideoFeedsSettings;
 }
 
 const STORAGE_KEY = 'kite-gc-settings';
@@ -623,6 +703,9 @@ const defaults: AppSettings = {
   telemetryApi: DEFAULT_TELEMETRY_API,
   agentBridge: DEFAULT_AGENT_BRIDGE,
   ntrip: DEFAULT_NTRIP,
+  mapLines: DEFAULT_MAP_LINES,
+  actionButtons: [],
+  videoFeeds: DEFAULT_VIDEO_FEEDS,
 };
 
 function load(): AppSettings {
@@ -726,6 +809,35 @@ function load(): AppSettings {
           ...DEFAULT_NTRIP,
           ...(parsed.ntrip ?? {}),
         },
+        mapLines: {
+          ...DEFAULT_MAP_LINES,
+          ...(parsed.mapLines ?? {}),
+        },
+        // Action buttons: keep only well-formed rows (a hand-edited profile must not
+        // break the panel); unknown kinds are dropped.
+        actionButtons: Array.isArray(parsed.actionButtons)
+          ? parsed.actionButtons.filter(
+              (b): b is ActionButtonDef =>
+                !!b && typeof b.id === 'string' && typeof b.label === 'string'
+                && (b.kind === 'servo' || b.kind === 'relay' || b.kind === 'mode' || b.kind === 'rc')
+                && typeof b.channel === 'number' && typeof b.value === 'number'
+                && typeof b.modeName === 'string',
+            )
+          : [],
+        videoFeeds: (() => {
+          const pv = (parsed.videoFeeds ?? {}) as Partial<VideoFeedsSettings>;
+          const extra = DEFAULT_VIDEO_FEEDS.extra.map((d, i) => {
+            const e = Array.isArray(pv.extra) ? pv.extra[i] : undefined;
+            return {
+              enabled: typeof e?.enabled === 'boolean' ? e.enabled : d.enabled,
+              name: typeof e?.name === 'string' ? e.name : d.name,
+              url: typeof e?.url === 'string' ? e.url : d.url,
+            };
+          });
+          const layout: VideoLayout =
+            pv.layout === 'dual' || pv.layout === 'quad' || pv.layout === 'pip' ? pv.layout : 'single';
+          return { layout, extra };
+        })(),
       };
     }
   } catch {

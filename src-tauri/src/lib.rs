@@ -114,6 +114,7 @@ use commands::video::{
     video_linux_hole_spike,
     video_rtsp_native_sink_buffer, video_rtsp_native_sink_orient,
     video_record_default_dir, video_record_enable, video_record_start, video_record_stop, video_record_status,
+    video_extra_feed_start, video_extra_feed_stop,
     video_replay_open, video_replay_sync,
     video_detached_open, video_detached_close, video_detached_pin_top, video_detached_chrome, video_detached_aspect, video_detached_nudge,
 };
@@ -145,6 +146,7 @@ use commands::control::{
     mav_set_home_here, mav_abort_landing, mav_set_param, mav_read_param, mav_download_params,
     mav_guided_change_heading, mav_guided_clear_heading, mav_condition_yaw,
     mav_vtol_transition,
+    mav_set_roi, mav_clear_roi, mav_do_set_servo, mav_do_set_relay, mav_rc_override_burst,
 };
 use commands::update_check::check_for_update;
 use commands::updater::{install_update, update_kind};
@@ -649,6 +651,7 @@ pub fn run() {
         // readiness poll) without pinning an async runtime thread.
         .manage(std::sync::Arc::new(MediaMtx::new()))
         .manage(MjpegServer::new())
+        .manage(commands::video::ExtraMjpegFeeds::new())
         .manage(video::rtsp_native::NativeRtsp::new())
         .invoke_handler(tauri::generate_handler![
             location::location_os_last,
@@ -725,6 +728,11 @@ pub fn run() {
             mav_guided_clear_heading,
             mav_condition_yaw,
             mav_vtol_transition,
+            mav_set_roi,
+            mav_clear_roi,
+            mav_do_set_servo,
+            mav_do_set_relay,
+            mav_rc_override_burst,
             flightlog_list,
             flightlog_get,
             flightlog_get_track,
@@ -891,6 +899,8 @@ pub fn run() {
             flightlog_orphan_videos_info,
             flightlog_orphan_videos_delete,
             video_native_mjpeg_stop,
+            video_extra_feed_start,
+            video_extra_feed_stop,
             video_detached_open,
             video_detached_close,
             video_detached_pin_top,
@@ -953,6 +963,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<std::sync::Arc<MediaMtx>>().stop();
                 app.state::<MjpegServer>().stop();
+                app.state::<commands::video::ExtraMjpegFeeds>().stop_all();
                 app.state::<NtripService>().stop();
                 app.state::<video::rtsp_native::NativeRtsp>().stop();
                 commands::video::finish_recording_at_exit(&app.state::<video::rtsp_native::NativeRtsp>());

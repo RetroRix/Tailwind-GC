@@ -54,6 +54,8 @@
     setNativeCodec,
   } from '$lib/stores/video';
   import { canvasSink, mjpegStats } from '$lib/controllers/mjpegSink';
+  import { settings, type ExtraFeedDef, type VideoLayout } from '$lib/stores/settings';
+  import { multiFeedOpen, extraFeedRuntime, startExtraFeed, stopExtraFeed } from '$lib/stores/extraFeeds';
   import { nativeSinkFps } from '$lib/stores/video';
   import {
     codecsFor,
@@ -78,6 +80,22 @@
   // Which saved RTSP connection is being edited inline (null = none).
   let editingRtspId = $state<string | null>(null);
   const inputVal = (e: Event) => (e.currentTarget as HTMLInputElement).value;
+
+  // Multi-feed (.22): extra-feed config lives in settings; the window's open state in
+  // the extraFeeds store. Editing a feed's URL/enable restarts it if it is running.
+  function patchExtraFeed(i: number, p: Partial<ExtraFeedDef>): void {
+    const cur = $settings.videoFeeds;
+    const extra = cur.extra.map((f, k) => (k === i ? { ...f, ...p } : f));
+    settings.patch({ videoFeeds: { ...cur, extra } });
+    if ($extraFeedRuntime[i]?.status === 'live' || $extraFeedRuntime[i]?.status === 'starting') {
+      void stopExtraFeed(i).then(() => {
+        if (extra[i].enabled && extra[i].url.trim()) void startExtraFeed(i);
+      });
+    }
+  }
+  function patchVideoLayout(l: VideoLayout): void {
+    settings.patch({ videoFeeds: { ...$settings.videoFeeds, layout: l } });
+  }
   const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
   const formatBytes = (n: number) => (n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(2)} GB` : `${(n / (1 << 20)).toFixed(0)} MB`);
 
@@ -823,6 +841,51 @@
       </div>
       <p class="hint">{$t('video.disableHwAccelHint')}</p>
     {/if}
+
+    <!-- Multi-feed video (Tailwind .22): feeds 2–4 are extra RTSP sources shown with
+         the primary feed in the multi-feed window. All default off + unconfigured. -->
+    {#if !isMobile}
+      <div class="vp-section">
+        <div class="field-row">
+          <span class="label strong">{$t('video.multiFeed')}</span>
+          <Button onclick={() => multiFeedOpen.update((v) => !v)}>
+            {$multiFeedOpen ? $t('video.multiHide') : $t('video.multiShow')}
+          </Button>
+        </div>
+        <p class="hint">{$t('video.multiHint')}</p>
+        {#each $settings.videoFeeds.extra as feed, i}
+          <div class="field-row">
+            <Toggle
+              checked={feed.enabled}
+              onchange={(c) => patchExtraFeed(i, { enabled: c })}
+              id={`vp-feed${i + 2}`}
+            />
+            <span class="label">{$t('video.feed')} {i + 2}</span>
+            <input
+              class="mf-name" type="text" placeholder={$t('video.feedName')} maxlength="24"
+              value={feed.name} onchange={(e) => patchExtraFeed(i, { name: inputVal(e) })}
+            />
+          </div>
+          <input
+            class="mf-url" type="text" placeholder="rtsp://…" spellcheck="false"
+            value={feed.url} onchange={(e) => patchExtraFeed(i, { url: inputVal(e) })}
+          />
+        {/each}
+        <div class="field-row">
+          <span class="label">{$t('video.multiLayout')}</span>
+          <select
+            class="mf-layout-sel"
+            value={$settings.videoFeeds.layout}
+            onchange={(e) => patchVideoLayout((e.currentTarget as HTMLSelectElement).value as VideoLayout)}
+          >
+            <option value="single">{$t('video.layoutSingle')}</option>
+            <option value="dual">{$t('video.layoutDual')}</option>
+            <option value="quad">{$t('video.layoutQuad')}</option>
+            <option value="pip">{$t('video.layoutPip')}</option>
+          </select>
+        </div>
+      </div>
+    {/if}
   </div>
 {/snippet}
 
@@ -832,6 +895,22 @@
 
 <style>
   .vp-body { display: flex; flex-direction: column; gap: 12px; }
+  /* Multi-feed config (.22) */
+  .vp-section { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 10px; }
+  .label.strong { font-weight: 600; }
+  .mf-name {
+    flex: 1; min-width: 0; padding: 3px 6px; border-radius: 4px; color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.25);
+  }
+  .mf-url {
+    width: 100%; box-sizing: border-box; padding: 3px 6px; border-radius: 4px; color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.25);
+    font-family: monospace; font-size: 11px;
+  }
+  .mf-layout-sel {
+    padding: 3px 6px; border-radius: 4px; color: inherit;
+    border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.25);
+  }
 
   /* Status block: state line (dot = off grey / starting amber / live green / error red) + the
      stream facts as tiles — the panel's headline now that there is no preview. */

@@ -17,6 +17,44 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.22
+
+Five features from this week's rivals review (ArduDeck), rebuilt Tailwind-native:
+
+-   **Terrain warning in the 3D view.** While a mission route is shown or the
+    aircraft is flying toward a Guided target or waypoint, Tailwind now samples
+    the terrain under the path ahead and compares it against the path altitude.
+    If the terrain reaches the path — or comes within 25 m of it — a banner
+    names the lowest clearance and the offending stretch is drawn on the 3D
+    route in red or yellow. When terrain data isn't loaded for the path, the
+    banner says exactly that instead of staying silent: no data never reads as
+    "all clear".
+-   **Action Buttons panel (Control tab).** Build your own buttons — fire a
+    servo output to a PWM, switch a relay, change flight mode, or burst an RC
+    channel override (about 3 s, then the receiver takes the channel back) —
+    and fire them with one tap. Buttons are yours: the panel starts empty and
+    everything you add is kept between sessions. If the autopilot is currently
+    driving a button's servo or relay output itself (a motor, a gimbal, …),
+    the button carries a warning badge, so a tap never silently fights the FC.
+-   **Mission-Planner-style map lines, each with its own switch** (Settings →
+    Map): a heading line and a track (course) line ahead of the aircraft, a
+    dashed line to the Guided target or active waypoint labelled with nav
+    bearing and ETA, the position trail, and a line back home. Heading, track,
+    target and trail are on by default; the home line is off until you ask for
+    it.
+-   **Set ROI from the map.** Right-click the 2D map → "Set ROI here" and the
+    camera/gimbal points at that spot (ArduPilot DO_SET_ROI), with an amber
+    marker on the map. "Clear ROI" in the same menu releases it.
+-   **Multi-feed video.** The Video panel now takes three extra RTSP feeds
+    (feeds 2–4) beside the primary one, and the new multi-feed window shows
+    them together: single, side-by-side, quad or picture-in-picture. Extra
+    feeds decode through the same MJPEG path as the classic video engine, start
+    when the window opens and stop when it closes. They are all off and
+    unconfigured until you set them up. One honest limit: a primary feed
+    running on the native video sink keeps rendering in the main video window
+    and can't be composited into the grid — the cell says so instead of showing
+    a black box.
+
 ## What's new in Tailwind v1.1.0-tailwind.21
 
 A maintenance release, ported from upstream Kite GC (PRs #376, #380, #381, #383,
