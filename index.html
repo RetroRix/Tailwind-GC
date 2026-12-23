@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#whats-new-in-tailwind-v110-tailwind22" class="md-skip">
+        <a href="#whats-new-in-tailwind-v110-tailwind23" class="md-skip">
           Skip to content
         </a>
       
@@ -332,6 +332,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#whats-new-in-tailwind-v110-tailwind23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's new in Tailwind v1.1.0-tailwind.23
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#whats-new-in-tailwind-v110-tailwind22" class="md-nav__link">
@@ -981,6 +992,34 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="guides/vehicle-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vehicle Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
     
@@ -990,10 +1029,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8" >
         
           
-          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
             
   
   
@@ -1011,8 +1050,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2032,6 +2071,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#whats-new-in-tailwind-v110-tailwind23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's new in Tailwind v1.1.0-tailwind.23
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#whats-new-in-tailwind-v110-tailwind22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2354,6 +2404,32 @@ right next to the map.</p>
 <p>Tailwind Ground Control flying in 3D mode.</p>
 </figcaption>
 </figure>
+<h2 id="whats-new-in-tailwind-v110-tailwind23">What's new in Tailwind v1.1.0-tailwind.23<a class="headerlink" href="#whats-new-in-tailwind-v110-tailwind23" title="Permanent link">&para;</a></h2>
+<p><strong>Vehicle Setup — the Mission Planner setup pages, Tailwind-style.</strong> A new <strong>Setup</strong> tab
+for ArduPilot aircraft (upstream Kite has nothing like it), with both ways of working that
+Mission Planner offers:</p>
+<ul>
+<li><strong>The Radio Calibration wizard</strong> — the guided path: center the sticks, move every
+    stick, switch and dial to its extremes while Tailwind records the endpoints, then
+    review the proposed <code>RCx_MIN</code> / <code>RCx_MAX</code> / <code>RCx_TRIM</code> as a diff before anything is
+    written.</li>
+<li><strong>Fully configurable Radio and Servo Outputs pages</strong> — every value editable in place:
+    per-channel Min/Max/Trim/Reversed with live receiver bars, the <code>RC_MAP</code> channel
+    assignments, and per-output function (the full ArduPilot output-function list),
+    Min/Max/Trim/Reversed with live output bars. The Radio page also carries a
+    <strong>Capture endpoints</strong> helper that fills the fields from what your receiver actually
+    sends — an aid, never a gate.</li>
+<li><strong>Same guardrails on both paths:</strong> writes only while disarmed, a review-and-confirm
+    change list before anything is sent, and every write read back and verified against
+    the flight controller's own echo before it counts as done. The pages can only write
+    <code>RC_*</code> / <code>SERVO_*</code> setup parameters — enforced in the code — so the Parameters tab
+    stays the general viewer it has always been.</li>
+<li><strong>Honest limits:</strong> on an INAV connection the Setup tab explains that INAV servo/mixer
+    setup runs over MSP rules and isn't covered yet (PX4 likewise); while the tab is open
+    it holds the RC and servo-output streams at 10 Hz for the live bars and restores the
+    normal rates when you leave. Radio failsafe / flight-mode setup is a planned follow-on,
+    not part of this release.</li>
+</ul>
 <h2 id="whats-new-in-tailwind-v110-tailwind22">What's new in Tailwind v1.1.0-tailwind.22<a class="headerlink" href="#whats-new-in-tailwind-v110-tailwind22" title="Permanent link">&para;</a></h2>
 <p>Five features from this week's rivals review (ArduDeck), rebuilt Tailwind-native:</p>
 <ul>
