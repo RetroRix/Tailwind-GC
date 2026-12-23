@@ -16,8 +16,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use ::mavlink::ardupilotmega::{
-    MavMessage, MavCmd, MavFrame, MavResult, MavParamType,
-    COMMAND_LONG_DATA, COMMAND_INT_DATA, PARAM_SET_DATA,
+    MavMessage, MavCmd, MavFrame, MavResult, MavParamType, MavSeverity,
+    COMMAND_LONG_DATA, COMMAND_INT_DATA, PARAM_SET_DATA, SET_HOME_POSITION_DATA, STATUSTEXT_DATA,
 };
 
 use super::handler::MavlinkCommand;
@@ -202,6 +202,57 @@ pub fn send_rc_override_burst(
         }
     }
     Ok(())
+}
+
+/// Send a `SET_HOME_POSITION` message (the message form of the DO_SET_HOME family):
+/// home moves to `lat`/`lon` (degrees × 1e7) at `alt` metres AMSL (the message itself
+/// carries altitude as int32 millimetres — converted here). There is no ACK for
+/// this message — the FC broadcasts HOME_POSITION once it takes the new home — so
+/// success here means the message reached the link. Used by the Actions panel's
+/// "Set Home Alt": the caller passes the vehicle's current position with the
+/// pilot-entered altitude, so only the altitude effectively changes.
+pub fn send_home_position(
+    cmd_tx: &mpsc::Sender<MavlinkCommand>,
+    fc_sysid: u8,
+    lat: i32,
+    lon: i32,
+    alt: f32,
+) -> Result<(), String> {
+    send(cmd_tx, MavMessage::SET_HOME_POSITION(SET_HOME_POSITION_DATA {
+        target_system: fc_sysid,
+        latitude: lat,
+        longitude: lon,
+        altitude: (alt * 1000.0).round() as i32,
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        q: [1.0, 0.0, 0.0, 0.0],
+        approach_x: 0.0,
+        approach_y: 0.0,
+        approach_z: 0.0,
+        time_usec: 0,
+    }))
+}
+
+/// Send a short text to the FC as a GCS `STATUSTEXT` (Mission Planner's "Message"
+/// action). The FC logs / displays it by its own rules; there is no ACK. The text is
+/// truncated to the 50-byte STATUSTEXT payload.
+pub fn send_statustext(
+    cmd_tx: &mpsc::Sender<MavlinkCommand>,
+    fc_sysid: u8,
+    text: &str,
+) -> Result<(), String> {
+    let _ = fc_sysid; // STATUSTEXT is broadcast; it carries no target system.
+    let mut buf = [0u8; 50];
+    let bytes = text.as_bytes();
+    let n = bytes.len().min(50);
+    buf[..n].copy_from_slice(&bytes[..n]);
+    send(cmd_tx, MavMessage::STATUSTEXT(STATUSTEXT_DATA {
+        severity: MavSeverity::MAV_SEVERITY_INFO,
+        text: buf.into(),
+        id: 0,
+        chunk_seq: 0,
+    }))
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────

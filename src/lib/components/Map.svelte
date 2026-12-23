@@ -49,7 +49,7 @@
   import { autopilotSystem } from "$lib/stores/autopilotContext";
   import { arduMission, arduVehicleClass, arduEditMode } from "$lib/stores/missionArdupilot";
   import { activeSurveyPattern, surveyDraw, addSurveyDrawPoint } from "$lib/stores/surveyPattern.svelte";
-  import { guidedActive, guidedTarget, activeMode, guidedParams, fcLoiterRadius, controlAvailable, roiTarget, setRoi, clearRoi, type GuidedParams } from "$lib/controllers/vehicleControl";
+  import { guidedActive, guidedTarget, activeMode, guidedParams, fcLoiterRadius, controlAvailable, roiTarget, setRoi, clearRoi, trackClearRequests, type GuidedParams } from "$lib/controllers/vehicleControl";
   import { activeWpNumber } from "$lib/stores/navStatus";
   import { guidedClickArmed, mapClickOwnedByEditor, guidedTargetMultirotor, sendGuidedTarget } from "$lib/controllers/guidedClick";
   import GuidedTargetForm from "$lib/components/control/GuidedTargetForm.svelte";
@@ -1439,15 +1439,25 @@
     if (!map) return;
     const t = get(telemetry);
     if (t.lastUpdate > 0) updateMapLines(t);
-    if (!$settings.mapLines.trail) {
-      for (const seg of trailSegments) map.removeLayer(seg);
-      trailSegments = [];
-      if (activeTrailLine) { map.removeLayer(activeTrailLine); activeTrailLine = undefined; }
-      trailCurrentPositions = [];
-      trailCurrentColor = '';
-      resetPreArmTrail();
-    }
+    if (!$settings.mapLines.trail) clearTrail();
   });
+  // Clear Track (Actions panel, .24): wipe the drawn trail on request — the same
+  // clearing the trail toggle performs. The counter starts at 0; only increments act.
+  $effect(() => {
+    if ($trackClearRequests > 0 && map) clearTrail();
+  });
+
+  /** Remove every drawn trail segment (flight trail + pre-arm trail) and reset the
+   *  append state, so the next telemetry point starts a fresh track. */
+  function clearTrail() {
+    if (!map) return;
+    for (const seg of trailSegments) map.removeLayer(seg);
+    trailSegments = [];
+    if (activeTrailLine) { map.removeLayer(activeTrailLine); activeTrailLine = undefined; }
+    trailCurrentPositions = [];
+    trailCurrentColor = '';
+    resetPreArmTrail();
+  }
   // ROI marker (.22) follows the roiTarget store.
   $effect(() => { void $roiTarget; if (map) updateRoiMarker(); });
 

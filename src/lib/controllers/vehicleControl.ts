@@ -462,3 +462,46 @@ export async function repositionTo(lat: number, lon: number, p: GuidedParams): P
   if (ok) guidedTarget.set({ lat, lon }); // drive the map's loiter-target marker
   return ok;
 }
+
+// ── MP-style Actions panel (Tailwind .24) ───────────────────────────────────
+// The remaining Mission-Planner Actions-tab entries that were not already
+// controller functions above. Same runCommand plumbing, same ACK surfacing.
+
+/** Set the camera/gimbal mount mode (MAV_CMD_DO_MOUNT_CONTROL, mode in param7).
+ *  `mode` is MAV_MOUNT_MODE: 0 Retract, 1 Neutral, 2 MAVLink targeting,
+ *  3 RC targeting, 4 GPS point, 5 SysID targeting. */
+export function setMountMode(mode: number): Promise<boolean> {
+  return runCommand('setMount', 'mav_do_mount_control', { mode });
+}
+
+/** Set the home position's altitude (SET_HOME_POSITION at the vehicle's current
+ *  position with the pilot-entered altitude — MP's "Set Home Alt"). Needs a GPS
+ *  fix; without one the FC would get a home at 0/0, so refuse here with the reason. */
+export function setHomeAlt(altMsl: number): Promise<boolean> {
+  const tel = get(telemetry);
+  if (tel.fixType < 2 || (tel.lat === 0 && tel.lon === 0)) {
+    lastFeedback.set({ action: 'setHomeAlt', ok: false, message: 'No GPS fix', ts: Date.now() });
+    return Promise.resolve(false);
+  }
+  return runCommand('setHomeAlt', 'mav_set_home_alt', {
+    lat: Math.round(tel.lat * 1e7),
+    lon: Math.round(tel.lon * 1e7),
+    alt: altMsl,
+  });
+}
+
+/** Send a short text to the FC (GCS STATUSTEXT — MP's "Message"). No ACK exists;
+ *  ok means the message reached the link. */
+export function sendFcMessage(text: string): Promise<boolean> {
+  return runCommand('message', 'mav_send_message', { text });
+}
+
+/** Clear Track requests: the 2D map owns the drawn trail, so the panel asks via
+ *  this counter and Map.svelte does the clearing (same code path as the map-lines
+ *  trail toggle). Local-only — nothing is sent to the FC. */
+export const trackClearRequests = writable(0);
+
+export function clearTrack(): void {
+  trackClearRequests.update((n) => n + 1);
+  lastFeedback.set({ action: 'clearTrack', ok: true, message: '', ts: Date.now() });
+}
