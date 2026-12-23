@@ -67,6 +67,7 @@
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
   import ActionButtonsPanel from "$lib/components/control/ActionButtonsPanel.svelte";
   import ParametersPanel from "$lib/components/ParametersPanel.svelte";
+  import SetupPanel from "$lib/components/SetupPanel.svelte";
   import RcControlPanel from "$lib/components/control/RcControlPanel.svelte";
   import VirtualSticks from "$lib/components/control/VirtualSticks.svelte";
   import VideoPanel from "$lib/components/video/VideoPanel.svelte";
@@ -883,6 +884,8 @@
   // Joystick/gamepad (Vehicle Control) — two sticks in a rounded gamepad body.
   const ICON_CONTROL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7.5" width="19" height="11" rx="4.5"/><circle cx="8" cy="13" r="2.1"/><circle cx="16" cy="13" r="2.1"/><path d="M8 10.9v-1M16 15.1v1"/></svg>';
   const ICON_PARAMS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h13"/><circle cx="16" cy="7" r="2.1"/><circle cx="10" cy="12" r="2.1"/><circle cx="19" cy="17" r="2.1"/></svg>';
+  // Vehicle Setup (radio / servo) — a wrench over a gear, distinct from the Parameters sliders.
+  const ICON_SETUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 1 5.6-3.7l-2.8 2.8.7 2.5 2.5.7a4 4 0 0 1-5.4 4.9L8 20.8a2.1 2.1 0 0 1-3-3l7.1-7.1a4 4 0 0 1 2.4-4.2Z"/></svg>';
 
   // RC control (INAV RC over MSP) — two stacked sticks + a signal arc; opt-in via settings.
   const ICON_RC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><circle cx="8" cy="9" r="2.1"/><circle cx="16" cy="9" r="2.1"/><path d="M6.5 15.5h11"/><path d="M6.5 18h6"/></svg>';
@@ -917,11 +920,17 @@
     if (!rcTabAvailable && !mobileRcAvailable && activeTab === 'rc-control') activeTab = 'uav-info';
   });
 
+  // Same for the Setup tab: it only exists while connected.
+  $effect(() => {
+    if ($connection.status !== 'connected' && activeTab === 'setup') activeTab = 'uav-info';
+  });
+
   const allTabs = [
     { id: "uav-info", label: () => $t('nav.uavInfo'), icon: ICON_UAV_INFO },
     { id: "mission", label: () => $t('nav.mission'), icon: ICON_MISSION },
     { id: "control", label: () => $t('nav.control'), icon: ICON_CONTROL },
     { id: "parameters", label: () => $t('nav.parameters'), icon: ICON_PARAMS },
+    { id: "setup", label: () => $t('nav.setup'), icon: ICON_SETUP },
     { id: "rc-control", label: () => $t('nav.rc'), icon: ICON_RC },
     { id: "terrain", label: () => $t('nav.terrain'), icon: ICON_TERRAIN },
     { id: "logbook", label: () => $t('nav.logbook'), icon: ICON_LOGBOOK },
@@ -942,6 +951,7 @@
       (t.id !== 'logbook' || flightLoggingEnabled) &&
       (t.id !== 'control' || isMavlinkConnected) && // control tab only when connected via MAVLink
       (t.id !== 'parameters' || isMavlinkConnected) && // parameters tab likewise (MAVLink param protocol)
+      (t.id !== 'setup' || $connection.status === 'connected') && // setup tab: any live connection — INAV/PX4 get an honest explanation inside instead of a broken page
       (t.id !== 'rc-control' || (rcTabAvailable && !isMobile) || mobileRcAvailable) && // RC tab: desktop needs the master switch + a joystick; mobile uses on-screen sticks when a FC is connected
       (t.id !== 'radar' || radarSettings.enabled) && // radar tab only when the master switch is on
       (t.id !== 'airspace' || airspaceSettings.enabled || geozonesAvailable || fenceAvailable || rallyAvailable) // airspace: master switch, or geozone (INAV) / fence+rally (MAVLink) capable FC
@@ -4671,6 +4681,8 @@
           <ActionButtonsPanel />
         {:else if activeTab === 'parameters'}
           <ParametersPanel />
+        {:else if activeTab === 'setup'}
+          <SetupPanel />
         {:else if activeTab === 'rc-control'}
           {#if isMobile}
             <VirtualSticks />

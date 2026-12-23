@@ -17,6 +17,33 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.23
+
+**Vehicle Setup — the Mission Planner setup pages, Tailwind-style.** A new **Setup** tab
+for ArduPilot aircraft (upstream Kite has nothing like it), with both ways of working that
+Mission Planner offers:
+
+-   **The Radio Calibration wizard** — the guided path: center the sticks, move every
+    stick, switch and dial to its extremes while Tailwind records the endpoints, then
+    review the proposed `RCx_MIN` / `RCx_MAX` / `RCx_TRIM` as a diff before anything is
+    written.
+-   **Fully configurable Radio and Servo Outputs pages** — every value editable in place:
+    per-channel Min/Max/Trim/Reversed with live receiver bars, the `RC_MAP` channel
+    assignments, and per-output function (the full ArduPilot output-function list),
+    Min/Max/Trim/Reversed with live output bars. The Radio page also carries a
+    **Capture endpoints** helper that fills the fields from what your receiver actually
+    sends — an aid, never a gate.
+-   **Same guardrails on both paths:** writes only while disarmed, a review-and-confirm
+    change list before anything is sent, and every write read back and verified against
+    the flight controller's own echo before it counts as done. The pages can only write
+    `RC_*` / `SERVO_*` setup parameters — enforced in the code — so the Parameters tab
+    stays the general viewer it has always been.
+-   **Honest limits:** on an INAV connection the Setup tab explains that INAV servo/mixer
+    setup runs over MSP rules and isn't covered yet (PX4 likewise); while the tab is open
+    it holds the RC and servo-output streams at 10 Hz for the live bars and restores the
+    normal rates when you leave. Radio failsafe / flight-mode setup is a planned follow-on,
+    not part of this release.
+
 ## What's new in Tailwind v1.1.0-tailwind.22
 
 Five features from this week's rivals review (ArduDeck), rebuilt Tailwind-native:

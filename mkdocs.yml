@@ -98,6 +98,7 @@ nav:
       - Vehicle control: guides/vehicle-control.md
       - Parameters: guides/parameters.md
       - RC control: guides/rc-control.md
+      - Vehicle Setup: guides/vehicle-setup.md
       - Logbook:
           - guides/logbook.md
           - Vehicles: guides/vehicles.md

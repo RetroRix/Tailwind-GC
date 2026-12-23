@@ -1141,6 +1141,23 @@ fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_variant: &str, 
             }
         }
 
+        // ── SERVO_OUTPUT_RAW → live servo outputs (Setup pages, .23) ──
+        // Only port 0 (the main output bank) is surfaced; a second bank (outputs 17–32 on
+        // large boards) has no consumer in the Setup pages yet. The message is in the reduced
+        // stream config's ballast list, so it normally only flows while the Setup pages hold
+        // it at a live rate via MAV_CMD_SET_MESSAGE_INTERVAL (see `mav_setup_streams`).
+        MavMessage::SERVO_OUTPUT_RAW(so) => {
+            if so.port == 0 {
+                let outputs = [
+                    so.servo1_raw, so.servo2_raw, so.servo3_raw, so.servo4_raw,
+                    so.servo5_raw, so.servo6_raw, so.servo7_raw, so.servo8_raw,
+                    so.servo9_raw, so.servo10_raw, so.servo11_raw, so.servo12_raw,
+                    so.servo13_raw, so.servo14_raw, so.servo15_raw, so.servo16_raw,
+                ];
+                let _ = app_handle.emit("telemetry-servo-outputs", &outputs);
+            }
+        }
+
         // ── BATTERY_STATUS → per-instance battery (multi-battery) + primary into analog ───
         // ArduPilot/PX4 send one BATTERY_STATUS per configured monitor, keyed by `id`. Total pack
         // voltage is the sum of the non-0xFFFF entries in `voltages[]` (mV); current is cA, consumed
