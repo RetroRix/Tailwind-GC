@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#whats-new-in-tailwind-v110-tailwind23" class="md-skip">
+        <a href="#whats-new-in-tailwind-v110-tailwind24" class="md-skip">
           Skip to content
         </a>
       
@@ -332,6 +332,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#whats-new-in-tailwind-v110-tailwind24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's new in Tailwind v1.1.0-tailwind.24
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#whats-new-in-tailwind-v110-tailwind23" class="md-nav__link">
@@ -2071,6 +2082,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#whats-new-in-tailwind-v110-tailwind24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's new in Tailwind v1.1.0-tailwind.24
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#whats-new-in-tailwind-v110-tailwind23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2404,6 +2426,33 @@ right next to the map.</p>
 <p>Tailwind Ground Control flying in 3D mode.</p>
 </figcaption>
 </figure>
+<h2 id="whats-new-in-tailwind-v110-tailwind24">What's new in Tailwind v1.1.0-tailwind.24<a class="headerlink" href="#whats-new-in-tailwind-v110-tailwind24" title="Permanent link">&para;</a></h2>
+<p><strong>The Mission Planner Actions panel — now in the Control tab.</strong> A fixed <strong>Actions</strong>
+grid modelled on Mission Planner's Actions tab, gathering the one-click commands a
+pilot reaches for in flight. Everything routes through Tailwind's existing, tested
+command paths — the same mode-set, mission and guided functions behind the Vehicle
+Control panel, the pinned modes and the GET HOME widget:</p>
+<ul>
+<li><strong>Arm / Disarm</strong> reflecting the vehicle's state — arming is hold-to-confirm,
+    disarming a plain click.</li>
+<li><strong>Quick modes Auto / Loiter / RTL</strong> (RTL rides the same return-to-launch path as
+    GET HOME), plus the four MP selectors with their fire buttons: <strong>Do Action</strong>
+    (Set Servo, Set Relay, Clear ROI, Set Home Here — with the channel/PWM or relay
+    fields the chosen action needs), <strong>Set WP</strong> (the FC's mission, home-slot aware),
+    <strong>Set Mode</strong> (the FC's own mode list) and <strong>Set Mount</strong> (Retract / Neutral /
+    MAVLink / RC / GPS Point / SysID mount modes).</li>
+<li><strong>Restart Mission</strong> and <strong>Resume Mission</strong>, and MP's numeric-field commands in
+    your interface units: <strong>Change Speed</strong>, <strong>Change Alt</strong> (Guided only — it
+    repositions the Guided target), <strong>Set Loiter Radius</strong> and <strong>Set Home Alt</strong>
+    (fixed-wing where they apply; the panel disables them with the reason where
+    they don't).</li>
+<li><strong>Abort Landing</strong>, <strong>Message</strong> (a short text sent to the flight controller),
+    <strong>Clear Track</strong> (wipes the 2D map's position trail) and, on the desktop,
+    <strong>Joystick</strong> — a jump straight to the RC control tab.</li>
+<li>The panel sits alongside the user-built Action Buttons from .22 — fixed grid
+    here, your own buttons there. On an INAV link the FC commands are disabled
+    with an explanation (INAV accepts few of them); only Clear Track applies.</li>
+</ul>
 <h2 id="whats-new-in-tailwind-v110-tailwind23">What's new in Tailwind v1.1.0-tailwind.23<a class="headerlink" href="#whats-new-in-tailwind-v110-tailwind23" title="Permanent link">&para;</a></h2>
 <p><strong>Vehicle Setup — the Mission Planner setup pages, Tailwind-style.</strong> A new <strong>Setup</strong> tab
 for ArduPilot aircraft (upstream Kite has nothing like it), with both ways of working that
