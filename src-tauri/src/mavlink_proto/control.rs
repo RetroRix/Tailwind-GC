@@ -98,6 +98,35 @@ pub fn send_command_int(
     result
 }
 
+/// Ask the FC to stream one message at a fixed interval (MAV_CMD_SET_MESSAGE_INTERVAL, 511),
+/// fire-and-forget — used by the Setup pages (.23) to raise RC_CHANNELS / SERVO_OUTPUT_RAW to a
+/// live-setup rate while the pages are open. `interval_us` is the period in microseconds;
+/// -1 disables the message on this channel, 0 restores the FC's default rate. SET_MESSAGE_INTERVAL
+/// is sticky FC-side until reboot; the caller restores the app's standard rates when done.
+pub fn set_message_interval(
+    cmd_tx: &mpsc::Sender<MavlinkCommand>,
+    fc_sysid: u8,
+    message_id: f32,
+    interval_us: f32,
+) -> Result<(), String> {
+    send(
+        cmd_tx,
+        MavMessage::COMMAND_LONG(COMMAND_LONG_DATA {
+            target_system: fc_sysid,
+            target_component: AUTOPILOT_COMPONENT,
+            command: MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL,
+            confirmation: 0,
+            param1: message_id,
+            param2: interval_us,
+            param3: 0.0,
+            param4: 0.0,
+            param5: 0.0,
+            param6: 0.0,
+            param7: 0.0,
+        }),
+    )
+}
+
 /// Set a single FC parameter (fire-and-forget `PARAM_SET`). Used for tunables that have no dedicated
 /// command — e.g. the fixed-wing loiter radius (`WP_LOITER_RAD`). ArduPilot ignores `param_type` for
 /// its REAL32 params; we don't wait for the PARAM_VALUE echo (non-critical, keeps it simple).

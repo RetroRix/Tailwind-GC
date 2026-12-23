@@ -256,6 +256,38 @@ pub fn mav_read_param(name: String, state: State<'_, AppState>) -> Result<Option
     Ok(map.get(&name).copied())
 }
 
+/// Write a batch of FC parameters with read-back verification (Setup pages, .23). Each write is
+/// confirmed against the FC's PARAM_VALUE echo; the per-parameter outcomes say exactly which
+/// writes landed and which did not (and what the FC holds instead). The caller (Setup UI) is
+/// responsible for the disarmed-only rule, same as the Parameters panel's `.params` writer.
+#[tauri::command(async)]
+pub fn mav_write_params_verified(
+    writes: Vec<crate::mavlink_proto::params_rt::ParamWrite>,
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::mavlink_proto::params_rt::ParamWriteOutcome>, String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    Ok(crate::mavlink_proto::params_rt::write_params_verified(&cmd_tx, fc_sysid, &writes))
+}
+
+/// While the Setup pages are open, hold RC_CHANNELS and SERVO_OUTPUT_RAW at a live rate (10 Hz)
+/// so the channel/output bars move smoothly; on close, restore the app's standard stream config
+/// (RC_CHANNELS 1 Hz, SERVO_OUTPUT_RAW off — it sits in the reduced config's ballast list).
+/// SET_MESSAGE_INTERVAL is sticky on the FC until reboot, so restoring is not optional.
+#[tauri::command(async)]
+pub fn mav_setup_streams(active: bool, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    const ID_RC_CHANNELS: f32 = 65.0;
+    const ID_SERVO_OUTPUT_RAW: f32 = 36.0;
+    if active {
+        control::set_message_interval(&cmd_tx, fc_sysid, ID_RC_CHANNELS, 100_000.0)?;
+        control::set_message_interval(&cmd_tx, fc_sysid, ID_SERVO_OUTPUT_RAW, 100_000.0)?;
+    } else {
+        control::set_message_interval(&cmd_tx, fc_sysid, ID_RC_CHANNELS, 1_000_000.0)?;
+        control::set_message_interval(&cmd_tx, fc_sysid, ID_SERVO_OUTPUT_RAW, -1.0)?;
+    }
+    Ok(())
+}
+
 /// Set the Guided target course/heading for a fixed-wing via `MAV_CMD_GUIDED_CHANGE_HEADING` — the
 /// plane flies this bearing continuously (not an orbit). `heading` is degrees (0–359). We command
 /// course-over-ground (HEADING_TYPE 0), which is the direction the aircraft actually tracks.
