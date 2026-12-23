@@ -17,6 +17,34 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.24
+
+**The Mission Planner Actions panel — now in the Control tab.** A fixed **Actions**
+grid modelled on Mission Planner's Actions tab, gathering the one-click commands a
+pilot reaches for in flight. Everything routes through Tailwind's existing, tested
+command paths — the same mode-set, mission and guided functions behind the Vehicle
+Control panel, the pinned modes and the GET HOME widget:
+
+-   **Arm / Disarm** reflecting the vehicle's state — arming is hold-to-confirm,
+    disarming a plain click.
+-   **Quick modes Auto / Loiter / RTL** (RTL rides the same return-to-launch path as
+    GET HOME), plus the four MP selectors with their fire buttons: **Do Action**
+    (Set Servo, Set Relay, Clear ROI, Set Home Here — with the channel/PWM or relay
+    fields the chosen action needs), **Set WP** (the FC's mission, home-slot aware),
+    **Set Mode** (the FC's own mode list) and **Set Mount** (Retract / Neutral /
+    MAVLink / RC / GPS Point / SysID mount modes).
+-   **Restart Mission** and **Resume Mission**, and MP's numeric-field commands in
+    your interface units: **Change Speed**, **Change Alt** (Guided only — it
+    repositions the Guided target), **Set Loiter Radius** and **Set Home Alt**
+    (fixed-wing where they apply; the panel disables them with the reason where
+    they don't).
+-   **Abort Landing**, **Message** (a short text sent to the flight controller),
+    **Clear Track** (wipes the 2D map's position trail) and, on the desktop,
+    **Joystick** — a jump straight to the RC control tab.
+-   The panel sits alongside the user-built Action Buttons from .22 — fixed grid
+    here, your own buttons there. On an INAV link the FC commands are disabled
+    with an explanation (INAV accepts few of them); only Clear Track applies.
+
 ## What's new in Tailwind v1.1.0-tailwind.23
 
 **Vehicle Setup — the Mission Planner setup pages, Tailwind-style.** A new **Setup** tab

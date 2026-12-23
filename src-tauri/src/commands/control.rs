@@ -420,3 +420,44 @@ pub fn mav_rc_override_burst(channel: u8, pwm: u16, state: State<'_, AppState>) 
         std::time::Duration::from_millis(250),
     )
 }
+
+// ── MP-style Actions panel commands (Tailwind .24) ──────────────────────────
+// Thin wrappers over the same command plumbing as everything above — the Actions
+// panel gathers Mission Planner's Actions-tab buttons; it adds no new protocol work.
+
+/// Set the camera/gimbal mount mode via `MAV_CMD_DO_MOUNT_CONTROL`. `mode` is
+/// MAV_MOUNT_MODE (0 Retract, 1 Neutral, 2 MAVLink targeting, 3 RC targeting,
+/// 4 GPS point, 5 SysID targeting), carried in param7; the pitch/roll/yaw and
+/// lat/lon/alt params stay 0 (mode-only form — MP's "Set Mount").
+#[tauri::command(async)]
+pub fn mav_do_mount_control(mode: u32, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_command_long(
+        &cmd_tx,
+        fc_sysid,
+        MavCmd::MAV_CMD_DO_MOUNT_CONTROL,
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, mode as f32],
+    )
+}
+
+/// Set the home position to `lat`/`lon` (degrees × 1e7) at `alt` metres AMSL via a
+/// SET_HOME_POSITION message (MP's "Set Home Alt": the panel passes the vehicle's
+/// current position, so only the altitude changes). No ACK exists for this message;
+/// success means it reached the link.
+#[tauri::command(async)]
+pub fn mav_set_home_alt(lat: i32, lon: i32, alt: f32, state: State<'_, AppState>) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_home_position(&cmd_tx, fc_sysid, lat, lon, alt)
+}
+
+/// Send a short text to the FC as a GCS STATUSTEXT (MP's "Message" action). The FC
+/// logs/displays it by its own rules; no ACK. Empty text is refused here so the panel
+/// can surface a real error instead of a silent no-op.
+#[tauri::command(async)]
+pub fn mav_send_message(text: String, state: State<'_, AppState>) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return Err("Message is empty".into());
+    }
+    let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    control::send_statustext(&cmd_tx, fc_sysid, text.trim())
+}

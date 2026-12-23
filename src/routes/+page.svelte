@@ -66,6 +66,7 @@
   import MissionPanel from "$lib/components/mission/MissionPanel.svelte";
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
   import ActionButtonsPanel from "$lib/components/control/ActionButtonsPanel.svelte";
+  import ActionsPanel from "$lib/components/control/ActionsPanel.svelte";
   import ParametersPanel from "$lib/components/ParametersPanel.svelte";
   import SetupPanel from "$lib/components/SetupPanel.svelte";
   import RcControlPanel from "$lib/components/control/RcControlPanel.svelte";
@@ -4678,6 +4679,7 @@
           <MissionPanel />
         {:else if activeTab === 'control'}
           <MavCommandPanel />
+          <ActionsPanel {interfaceSettings} rcAvailable={rcTabAvailable && !isMobile} onOpenRc={() => selectTab('rc-control')} />
           <ActionButtonsPanel />
         {:else if activeTab === 'parameters'}
           <ParametersPanel />

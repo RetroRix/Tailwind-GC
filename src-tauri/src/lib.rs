@@ -148,6 +148,7 @@ use commands::control::{
     mav_guided_change_heading, mav_guided_clear_heading, mav_condition_yaw,
     mav_vtol_transition,
     mav_set_roi, mav_clear_roi, mav_do_set_servo, mav_do_set_relay, mav_rc_override_burst,
+    mav_do_mount_control, mav_set_home_alt, mav_send_message,
 };
 use commands::update_check::check_for_update;
 use commands::updater::{install_update, update_kind};
@@ -736,6 +737,9 @@ pub fn run() {
             mav_do_set_servo,
             mav_do_set_relay,
             mav_rc_override_burst,
+            mav_do_mount_control,
+            mav_set_home_alt,
+            mav_send_message,
             flightlog_list,
             flightlog_get,
             flightlog_get_track,
