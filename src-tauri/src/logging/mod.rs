@@ -626,6 +626,7 @@ mod tests {
         assert!(is_day_file("kite-gc-2026-11-13.log"));
         assert!(is_day_file("kite-gc-2026-11-13-2.log"));
         assert_eq!(overflow_path_of(Path::new("kite-gc-2026-11-13.log")), PathBuf::from("kite-gc-2026-11-13-2.log"));
+    }
 
     #[test]
     fn url_credentials_are_masked() {
