@@ -17,6 +17,29 @@ right next to the map.
 Tailwind Ground Control flying in 3D mode.
 ///
 
+## What's new in Tailwind v1.1.0-tailwind.25
+
+**The upstream 1.0.3 fix set, round two** — eight fixes ported from Kite GC's
+release/1.0.x line:
+
+-   **PX4 active waypoint and Set WP / Restart Mission** now number waypoints
+    the PX4 way (no home slot), so the highlight and the jump-to-waypoint
+    commands land on the item you mean.
+-   **ArduPilot Rover / Boat "Set Reverse"** sends the real command
+    (DO_SET_REVERSE, 194), and a mission upload containing a command the
+    dialect doesn't know is refused up front instead of failing mid-upload.
+-   **Mission distance and stats** follow the catalog's flight-path items — no
+    phantom leg from 0°/0°, and VTOL and spline items count.
+-   **`.waypoints` files carry the home line**, so Mission Planner and MAVProxy
+    read the same home Tailwind planned.
+-   **Terrain profile** of an ArduPilot mission no longer starts at 0/0 when
+    the take-off has no coordinates.
+-   **Passive telemetry detection**: stray marker bytes no longer outvote
+    checksummed LTM / CRSF frames, and CRSF relay output carries heading as
+    ±180°.
+-   **Diagnostics log** masks the credentials in stream URLs, so a log shared
+    for support never leaks a camera password.
+
 ## What's new in Tailwind v1.1.0-tailwind.24
 
 **The Mission Planner Actions panel — now in the Control tab.** A fixed **Actions**

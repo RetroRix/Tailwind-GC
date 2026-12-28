@@ -755,6 +755,19 @@ fn on_gps_receiver(rx: RawGps, fused: &mut FusedPos, app_handle: &AppHandle, rec
     }
 }
 
+/// MISSION_CURRENT → the displayed 1-based WP number (0 = none). ArduPilot: `seq` as is (home is item 0).
+/// PX4 has no home item: `seq` is the 0-based index; 65535 in `total` is "no mission", in `seq` "no
+/// current item".
+fn active_wp_from_mission_current(seq: u16, total: u16, px4: bool) -> u16 {
+    if !px4 {
+        seq
+    } else if seq == u16::MAX || total == u16::MAX {
+        0
+    } else {
+        seq + 1
+    }
+}
+
 /// Dispatch a received MAVLink message to the same Tauri events as the MSP scheduler.
 /// This ensures widgets/store work identically regardless of protocol.
 #[allow(clippy::too_many_arguments)] // dispatch helper threading the handler's mutable decode state
@@ -846,12 +859,11 @@ fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_variant: &str, 
         }
 
         // ── MISSION_CURRENT → telemetry-nav-status (active waypoint) ─
-        // The FC's current mission item sequence. Our displayed waypoints are seq 1..N (home slot 0 is
-        // dropped), so seq maps directly to the displayed WP number. Reuses the unified nav-status event
-        // (same shape MSP emits) so the widget + map highlight work identically.
+        // Same event shape as MSP_NAV_STATUS, so widget and map highlight need no protocol branch;
+        // numbering in `active_wp_from_mission_current`.
         MavMessage::MISSION_CURRENT(mc) => {
             let _ = app_handle.emit("telemetry-nav-status", serde_json::json!({
-                "active_wp_number": mc.seq,
+                "active_wp_number": active_wp_from_mission_current(mc.seq, mc.total, fc_variant == "PX4"),
                 "nav_state": 0u8, // ArduPilot has no INAV nav_state; mission detection uses flight mode
                 // Items without the home slot. 0 = field not filled (ArduPilot also sends it for an empty
                 // mission), 65535 = no mission: both say nothing to offer.
@@ -1301,7 +1313,7 @@ fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_variant: &str, 
 
 #[cfg(test)]
 mod tests {
-    use super::gps_yaw_deg;
+    use super::{active_wp_from_mission_current, gps_yaw_deg};
 
     #[test]
     fn gps_yaw_sentinels() {
@@ -1311,5 +1323,15 @@ mod tests {
         assert_eq!(gps_yaw_deg(1), Some(0.01));
         assert_eq!(gps_yaw_deg(27150), Some(271.5));
         assert_eq!(gps_yaw_deg(36000), Some(0.0), "north");
+    }
+
+    #[test]
+    fn mission_current_numbering_per_autopilot() {
+        assert_eq!(active_wp_from_mission_current(3, 9, false), 3);
+        assert_eq!(active_wp_from_mission_current(0, 9, false), 0);
+        assert_eq!(active_wp_from_mission_current(0, 6, true), 1);
+        assert_eq!(active_wp_from_mission_current(4, 6, true), 5);
+        assert_eq!(active_wp_from_mission_current(0, u16::MAX, true), 0);
+        assert_eq!(active_wp_from_mission_current(u16::MAX, 6, true), 0);
     }
 }

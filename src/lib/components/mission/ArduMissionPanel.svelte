@@ -21,12 +21,12 @@
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypoints, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
+    serializeWaypointFile, arduFileHome, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
     type ArduWaypoint,
     framesForUpload,
   } from '$lib/stores/missionArdupilot';
   import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
-  import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+  import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { buildArduWaypointMenu } from '$lib/helpers/arduWaypointMenu';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -158,7 +158,7 @@
         title: $t('mission.saveMissionTitle'),
         name: 'mission.waypoints',
         filters: [{ name: 'Waypoints', extensions: ['waypoints'] }],
-        write: (p) => invoke<void>('write_text_file', { path: p, content: serializeWaypoints(get(arduMission)) }),
+        write: (p) => invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(get(arduMission), arduFileHome(get(arduMission))) }),
       });
       if (!path) return;
       statusMessage = $t('mission.missionSaved');
@@ -313,16 +313,17 @@
     const wps = get(arduMission);
     if (wps.length === 0) { statusMessage = $t('mission.noWpToUpload'); return; }
     statusMessage = $t('arduMission.uploading');
-    // Live "x of n" status as the FC pulls each item (mirrors the download counter).
     const un = await onMissionUploadProgress(({ current, total }) => {
       statusMessage = total > 0
         ? $t('mission.uploadingProgress', { values: { current, total } })
         : $t('arduMission.uploading');
     });
     try {
+      // A legacy command id goes out as the command it stands for; the planner keeps its values.
+      const wire = wps.map((w) => { const command = wireCommandId(w.command); return command === w.command ? w : { ...w, command }; });
       // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
-      await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps) });
-      markArduMissionSynced('fc', wps); // FC now holds exactly this mission
+      await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wire) });
+      markArduMissionSynced('fc', wps); // the planner's copy, not the wire copy: the badge compares against the planner
       statusMessage = $t('mission.uploaded', { values: { count: wps.length } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
