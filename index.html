@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#whats-new-in-tailwind-v110-tailwind24" class="md-skip">
+        <a href="#whats-new-in-tailwind-v110-tailwind25" class="md-skip">
           Skip to content
         </a>
       
@@ -332,6 +332,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#whats-new-in-tailwind-v110-tailwind25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's new in Tailwind v1.1.0-tailwind.25
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#whats-new-in-tailwind-v110-tailwind24" class="md-nav__link">
@@ -2082,6 +2093,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#whats-new-in-tailwind-v110-tailwind25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's new in Tailwind v1.1.0-tailwind.25
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#whats-new-in-tailwind-v110-tailwind24" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2426,6 +2448,28 @@ right next to the map.</p>
 <p>Tailwind Ground Control flying in 3D mode.</p>
 </figcaption>
 </figure>
+<h2 id="whats-new-in-tailwind-v110-tailwind25">What's new in Tailwind v1.1.0-tailwind.25<a class="headerlink" href="#whats-new-in-tailwind-v110-tailwind25" title="Permanent link">&para;</a></h2>
+<p><strong>The upstream 1.0.3 fix set, round two</strong> — eight fixes ported from Kite GC's
+release/1.0.x line:</p>
+<ul>
+<li><strong>PX4 active waypoint and Set WP / Restart Mission</strong> now number waypoints
+    the PX4 way (no home slot), so the highlight and the jump-to-waypoint
+    commands land on the item you mean.</li>
+<li><strong>ArduPilot Rover / Boat "Set Reverse"</strong> sends the real command
+    (DO_SET_REVERSE, 194), and a mission upload containing a command the
+    dialect doesn't know is refused up front instead of failing mid-upload.</li>
+<li><strong>Mission distance and stats</strong> follow the catalog's flight-path items — no
+    phantom leg from 0°/0°, and VTOL and spline items count.</li>
+<li><strong><code>.waypoints</code> files carry the home line</strong>, so Mission Planner and MAVProxy
+    read the same home Tailwind planned.</li>
+<li><strong>Terrain profile</strong> of an ArduPilot mission no longer starts at 0/0 when
+    the take-off has no coordinates.</li>
+<li><strong>Passive telemetry detection</strong>: stray marker bytes no longer outvote
+    checksummed LTM / CRSF frames, and CRSF relay output carries heading as
+    ±180°.</li>
+<li><strong>Diagnostics log</strong> masks the credentials in stream URLs, so a log shared
+    for support never leaks a camera password.</li>
+</ul>
 <h2 id="whats-new-in-tailwind-v110-tailwind24">What's new in Tailwind v1.1.0-tailwind.24<a class="headerlink" href="#whats-new-in-tailwind-v110-tailwind24" title="Permanent link">&para;</a></h2>
 <p><strong>The Mission Planner Actions panel — now in the Control tab.</strong> A fixed <strong>Actions</strong>
 grid modelled on Mission Planner's Actions tab, gathering the one-click commands a
